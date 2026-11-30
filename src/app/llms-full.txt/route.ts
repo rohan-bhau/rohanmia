@@ -115,7 +115,7 @@ export async function GET(): Promise<NextResponse> {
     "## Frequently Asked Questions (Direct Entity Answers)",
     "",
     `### Who is ${name}?`,
-    `${name}${aliases.length > 0 ? ` (also known as ${aliases.slice(0, 3).join(", ")})` : ""} is a ${title} based in ${location || "Dhaka, Bangladesh"}. ${shortBio}`,
+    detailedBio || `${name}${aliases.length > 0 ? ` (also known as ${aliases.slice(0, 3).join(", ")})` : ""} is a ${title} based in ${location || "Dhaka, Bangladesh"}.`,
     "",
     `### Where is ${name} located?`,
     `${name} is based in Tejgaon, ${location || "Dhaka, Bangladesh"}, and collaborates remotely with teams and clients worldwide.`,

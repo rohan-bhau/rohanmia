@@ -61,6 +61,18 @@ function buildProfileImageObjects(
   const caption = seo.profile_image_caption || seo.profile_image_alt || undefined;
   const description = seo.profile_image_alt || undefined;
   const name = seo.profile_image_title || seo.primary_name || undefined;
+  const owner = seo.primary_name || "Md Rohan Mia";
+  const year = new Date().getFullYear();
+  const licenseFields = {
+    creditText: owner,
+    copyrightNotice: `© ${year} ${owner}. All rights reserved.`,
+    ...(cleanBase
+      ? {
+          license: `${cleanBase}/links`,
+          acquireLicensePage: `${cleanBase}/contact`,
+        }
+      : {}),
+  };
 
   if (urls.length === 1) {
     return {
@@ -79,7 +91,7 @@ function buildProfileImageObjects(
             about: { "@id": `${cleanBase}#person` },
           }
         : {}),
-      creditText: seo.primary_name || undefined,
+      ...licenseFields,
     };
   }
 
@@ -99,7 +111,7 @@ function buildProfileImageObjects(
           about: { "@id": `${cleanBase}#person` },
         }
       : {}),
-    creditText: seo.primary_name || undefined,
+    ...licenseFields,
   }));
 }
 
@@ -248,7 +260,9 @@ export function generateFaqJsonLd(
   const qaItems: Array<{ q: string; a: string }> = [
     {
       q: `Who is ${name}?`,
-      a: `${name}${aliases.length > 0 ? ` (also known as ${aliases.slice(0, 3).join(", ")})` : ""} is a ${role} based in ${location || "Dhaka, Bangladesh"}. ${seo.detailed_bio || seo.short_bio || ""}`.trim(),
+      a:
+        seo.detailed_bio?.trim() ||
+        `${name}${aliases.length > 0 ? ` (also known as ${aliases.slice(0, 3).join(", ")})` : ""} is a ${role} based in ${location || "Dhaka, Bangladesh"}. ${seo.short_bio || ""}`.trim(),
     },
     {
       q: `Who is Rohan Bhau?`,
@@ -411,6 +425,9 @@ export function generateImageGalleryJsonLd(
         ? `${cleanBase}${photo.src}`
         : photo.src;
 
+      const owner = authorName || "Md Rohan Mia";
+      const year = new Date().getFullYear();
+
       return {
         "@type": "ImageObject",
         position: index + 1,
@@ -421,9 +438,12 @@ export function generateImageGalleryJsonLd(
         description:
           photo.caption ||
           `${photo.title} (${photo.category || "Moment"})${authorName ? ` by ${authorName}` : ""}`,
-        creditText: authorName || undefined,
+        creditText: owner,
+        copyrightNotice: `© ${year} ${owner}. All rights reserved.`,
         ...(cleanBase
           ? {
+              license: `${cleanBase}/links`,
+              acquireLicensePage: `${cleanBase}/contact`,
               author: { "@id": `${cleanBase}#person` },
               creator: { "@id": `${cleanBase}#person` },
               about: { "@id": `${cleanBase}#person` },
@@ -472,7 +492,16 @@ export function generateProjectJsonLd(
           contentUrl: imgUrl,
           name: `${project.title} — Built by ${seo.primary_name || "Md Rohan Mia"}`,
           caption: project.tagline || project.title,
-          ...(cleanBase ? { author: { "@id": `${cleanBase}#person` } } : {}),
+          creditText: seo.primary_name || "Md Rohan Mia",
+          copyrightNotice: `© ${new Date().getFullYear()} ${seo.primary_name || "Md Rohan Mia"}. All rights reserved.`,
+          ...(cleanBase
+            ? {
+                license: `${cleanBase}/links`,
+                acquireLicensePage: `${cleanBase}/contact`,
+                author: { "@id": `${cleanBase}#person` },
+                creator: { "@id": `${cleanBase}#person` },
+              }
+            : {}),
         }
       : undefined,
     author: cleanBase ? { "@id": `${cleanBase}#person` } : undefined,
