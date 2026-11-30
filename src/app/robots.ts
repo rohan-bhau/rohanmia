@@ -5,7 +5,7 @@ import { getBaseSiteUrl } from "@/lib/seo/metadata";
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const seoSettings = await getSeoSettingsDb().catch(() => null);
   const baseUrl = getBaseSiteUrl(seoSettings?.canonical_base_url);
-  const disallowed = ["/api/", "/control-room-internal/", "/cancel-meeting"];
+  const disallowed = ["/api/", "/cancel-meeting"];
 
   return {
     rules: [
