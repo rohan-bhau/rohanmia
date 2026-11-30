@@ -3,7 +3,11 @@ import GalleryClient from "@/components/gallery/GalleryClient";
 
 import { buildDynamicMetadata, getBaseSiteUrl } from "@/lib/seo/metadata";
 import { getCachedSeoSettings } from "@/lib/publicData";
-import { generateImageGalleryJsonLd, serializeJsonLd } from "@/lib/seo/jsonLd";
+import {
+  generateBreadcrumbJsonLd,
+  generateImageGalleryJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo/jsonLd";
 
 export const revalidate = 60;
 
@@ -23,6 +27,13 @@ export default async function GalleryPage() {
     baseUrl,
     seoSettings?.primary_name
   );
+  const breadcrumbJsonLd = generateBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Gallery", path: "/gallery" },
+    ],
+    baseUrl
+  );
 
   return (
     <>
@@ -30,6 +41,12 @@ export default async function GalleryPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: serializeJsonLd(galleryJsonLd),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(breadcrumbJsonLd),
         }}
       />
       <GalleryClient initialImages={images || []} />

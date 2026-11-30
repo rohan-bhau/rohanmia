@@ -71,7 +71,7 @@ export default function LinksClient({
       <CardWrapper
         key={item.id || item.title}
         href={item.href}
-        {...(item.isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        {...(item.isExternal ? { target: '_blank', rel: 'me noopener noreferrer' } : {})}
         className="group relative p-4 rounded-2xl bg-[#0e1014]/90 hover:bg-[#14161c]/90 border border-white/[0.06] hover:border-white/[0.16] transition-all duration-200 flex items-center gap-3.5 shadow-md overflow-hidden"
       >
         {/* Subtle hover specular highlight */}

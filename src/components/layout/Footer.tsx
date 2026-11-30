@@ -182,7 +182,7 @@ export default function Footer({ socialMap = {} }: { socialMap?: Record<string, 
                 <a
                   href={socialMap.github}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="me noopener noreferrer"
                   className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-muted-foreground hover:text-foreground transition-colors"
                   title="GitHub"
                 >
@@ -193,7 +193,7 @@ export default function Footer({ socialMap = {} }: { socialMap?: Record<string, 
                 <a
                   href={socialMap.linkedin}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="me noopener noreferrer"
                   className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-muted-foreground hover:text-foreground transition-colors"
                   title="LinkedIn"
                 >
@@ -204,7 +204,7 @@ export default function Footer({ socialMap = {} }: { socialMap?: Record<string, 
                 <a
                   href={socialMap.twitter}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="me noopener noreferrer"
                   className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-muted-foreground hover:text-foreground transition-colors"
                   title="Twitter / X"
                 >

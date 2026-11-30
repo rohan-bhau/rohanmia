@@ -5,7 +5,11 @@ import AboutClient from './AboutClient';
 
 import { buildDynamicMetadata, getBaseSiteUrl } from '@/lib/seo/metadata';
 import { getCachedSeoSettings } from '@/lib/publicData';
-import { generateProfilePageJsonLd, serializeJsonLd } from '@/lib/seo/jsonLd';
+import {
+  generateBreadcrumbJsonLd,
+  generateProfilePageJsonLd,
+  serializeJsonLd,
+} from '@/lib/seo/jsonLd';
 
 export const revalidate = 60;
 
@@ -39,6 +43,13 @@ export default async function AboutPage() {
         carouselImageUrls
       )
     : null;
+  const breadcrumbJsonLd = generateBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "About", path: "/about" },
+    ],
+    baseUrl
+  );
 
   return (
     <>
@@ -50,6 +61,12 @@ export default async function AboutPage() {
           }}
         />
       )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(breadcrumbJsonLd),
+        }}
+      />
       <AboutClient content={content} socialMap={socialMap} />
     </>
   );

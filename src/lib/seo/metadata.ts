@@ -13,6 +13,18 @@ export function getBaseSiteUrl(canonicalOverride?: string | null): string {
   return "";
 }
 
+function extractTwitterHandle(profiles?: string[]): string | undefined {
+  if (!Array.isArray(profiles)) return undefined;
+  for (const raw of profiles) {
+    if (typeof raw !== "string") continue;
+    const match = raw.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]+)/i);
+    if (match?.[1]) {
+      return `@${match[1]}`;
+    }
+  }
+  return undefined;
+}
+
 export interface BuildMetadataParams {
   path: string;
   project?: Partial<DbProjectSeoItem & { title?: string; tagline?: string; overview?: string }>;
@@ -30,11 +42,16 @@ export async function buildDynamicMetadata({
 
   const baseUrl = getBaseSiteUrl(seoSettings?.canonical_base_url);
   const cleanPath = path === "/" ? "" : path.startsWith("/") ? path : `/${path}`;
-  const canonicalUrl = pageSeo?.canonical_url || project?.canonical_url || (baseUrl ? `${baseUrl}${cleanPath}` : undefined);
+  const canonicalUrl =
+    pageSeo?.canonical_url ||
+    project?.canonical_url ||
+    (baseUrl ? `${baseUrl}${cleanPath}` : undefined);
 
   const title =
     project?.seo_title ||
-    (project?.title ? `${project.title}${seoSettings?.default_meta_title ? ` | ${seoSettings.default_meta_title}` : ""}` : "") ||
+    (project?.title
+      ? `${project.title}${seoSettings?.default_meta_title ? ` | ${seoSettings.default_meta_title}` : ""}`
+      : "") ||
     pageSeo?.title ||
     seoSettings?.default_meta_title ||
     "";
@@ -49,7 +66,9 @@ export async function buildDynamicMetadata({
 
   const ogTitle =
     project?.seo_title ||
-    (project?.title ? `${project.title}${seoSettings?.default_meta_title ? ` | ${seoSettings.default_meta_title}` : ""}` : "") ||
+    (project?.title
+      ? `${project.title}${seoSettings?.default_meta_title ? ` | ${seoSettings.default_meta_title}` : ""}`
+      : "") ||
     pageSeo?.og_title ||
     pageSeo?.title ||
     seoSettings?.default_og_title ||
@@ -69,6 +88,7 @@ export async function buildDynamicMetadata({
     project?.preview_image ||
     pageSeo?.og_image ||
     seoSettings?.default_og_image ||
+    seoSettings?.profile_image_variants?.landscape_16x9 ||
     seoSettings?.profile_image_url ||
     "";
 
@@ -99,6 +119,7 @@ export async function buildDynamicMetadata({
     seoSettings?.default_twitter_card ||
     "summary_large_image";
 
+  const twitterHandle = extractTwitterHandle(seoSettings?.social_profiles);
   const googleVerification = seoSettings?.google_verification_token || "";
 
   const keywordsList: string[] = Array.from(
@@ -109,14 +130,27 @@ export async function buildDynamicMetadata({
     ])
   );
 
+  const authorName = seoSettings?.primary_name || undefined;
+
   return {
     ...(baseUrl ? { metadataBase: new URL(baseUrl) } : {}),
     title: title || undefined,
     description: description || undefined,
     keywords: keywordsList.length > 0 ? keywordsList : undefined,
+    authors: authorName ? [{ name: authorName, ...(baseUrl ? { url: baseUrl } : {}) }] : undefined,
+    creator: authorName,
+    publisher: authorName,
+    category: "Technology",
     alternates: canonicalUrl
       ? {
           canonical: canonicalUrl,
+          ...(baseUrl
+            ? {
+                types: {
+                  "text/plain": `${baseUrl}/llms.txt`,
+                },
+              }
+            : {}),
         }
       : undefined,
     robots: {
@@ -155,6 +189,7 @@ export async function buildDynamicMetadata({
     },
     twitter: {
       card: twitterCard,
+      ...(twitterHandle ? { creator: twitterHandle, site: twitterHandle } : {}),
       title: ogTitle || undefined,
       description: ogDescription || undefined,
       images: ogImageUrl ? [ogImageUrl] : undefined,

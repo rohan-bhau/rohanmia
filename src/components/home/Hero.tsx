@@ -16,6 +16,7 @@ interface HeroProps {
   initialData?: HeroData;
   isAdmin?: boolean;
   compactTop?: boolean;
+  profileImageAlt?: string;
 }
 
 const emptyHeroData: HeroData = {
@@ -34,6 +35,7 @@ export default function Hero({
   initialData,
   isAdmin = false,
   compactTop = false,
+  profileImageAlt,
 }: HeroProps) {
   const { currentTheme } = useThemeAccent();
   const toastContext = useToast();
@@ -350,11 +352,12 @@ export default function Hero({
                     <Image
                       src={data.profile_image}
                       alt={
-                        `${data.name} ${data.surname}`.trim()
+                        profileImageAlt ||
+                        (`${data.name} ${data.surname}`.trim()
                           ? `${`${data.name} ${data.surname}`.trim()} — Portrait`
-                          : "Portrait"
+                          : "Portrait")
                       }
-                      title={`${data.name} ${data.surname}`.trim() || undefined}
+                      title={profileImageAlt || `${data.name} ${data.surname}`.trim() || undefined}
                       fill
                       className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
                       priority

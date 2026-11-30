@@ -33,7 +33,12 @@ const instrumentSerif = Instrument_Serif({
 });
 
 import { buildDynamicMetadata, getBaseSiteUrl } from "@/lib/seo/metadata";
-import { getCachedSeoSettings } from "@/lib/publicData";
+import {
+  getCachedPublicLinks,
+  getCachedSeoSettings,
+  getCachedSiteSettings,
+  getCachedTechStack,
+} from "@/lib/publicData";
 import {
   generatePersonJsonLd,
   generateWebSiteJsonLd,
@@ -56,16 +61,28 @@ export default async function RootLayout({
       ? cookieAccent
       : 'cyan';
 
-  const [session, seoSettings] = await Promise.all([
+  const [session, seoSettings, techStack, publicLinks, siteSettings] = await Promise.all([
     auth().catch(() => null),
     getCachedSeoSettings().catch(() => null),
+    getCachedTechStack().catch(() => []),
+    getCachedPublicLinks().catch(() => []),
+    getCachedSiteSettings().catch(() => null),
   ]);
 
   const baseUrl = getBaseSiteUrl(seoSettings?.canonical_base_url);
   const googleTagId = seoSettings?.google_tag_id;
 
+  const extraSkills = techStack.flatMap((cat) => (cat.items || []).map((item) => item.name));
+  const extraSocials = publicLinks
+    .filter((l) => l.active && l.href?.startsWith("http"))
+    .map((l) => l.href);
+
   const personJsonLd = seoSettings
-    ? generatePersonJsonLd(seoSettings, baseUrl)
+    ? generatePersonJsonLd(seoSettings, baseUrl, {
+        extraSkills,
+        extraSocials,
+        contactEmail: siteSettings?.contact_email,
+      })
     : null;
   const webSiteJsonLd = seoSettings
     ? generateWebSiteJsonLd(seoSettings, baseUrl)

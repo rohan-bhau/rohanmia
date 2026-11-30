@@ -5,7 +5,11 @@ import { CaseStudy } from "@/data/projects";
 
 import { buildDynamicMetadata, getBaseSiteUrl } from "@/lib/seo/metadata";
 import { getCachedSeoSettings } from "@/lib/publicData";
-import { generateProjectsCollectionJsonLd, serializeJsonLd } from "@/lib/seo/jsonLd";
+import {
+  generateBreadcrumbJsonLd,
+  generateProjectsCollectionJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo/jsonLd";
 
 export const revalidate = 60; // 0ms instantaneous visitor load with background revalidation
 
@@ -60,6 +64,13 @@ export default async function ProjectsPage() {
   const collectionJsonLd = seoSettings
     ? generateProjectsCollectionJsonLd(dbProjects, seoSettings, baseUrl)
     : null;
+  const breadcrumbJsonLd = generateBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Projects", path: "/projects" },
+    ],
+    baseUrl
+  );
 
   return (
     <>
@@ -71,6 +82,12 @@ export default async function ProjectsPage() {
           }}
         />
       )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(breadcrumbJsonLd),
+        }}
+      />
       <ProjectsClientView initialProjects={projects} />
     </>
   );

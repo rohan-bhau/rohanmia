@@ -4,8 +4,13 @@ import { getHeroData } from '@/actions/adminHero';
 import { getSettings } from '@/actions/adminSettings';
 import LinksClient from './LinksClient';
 
-import { buildDynamicMetadata } from '@/lib/seo/metadata';
+import { buildDynamicMetadata, getBaseSiteUrl } from '@/lib/seo/metadata';
 import { getCachedSeoSettings } from '@/lib/publicData';
+import {
+  generateBreadcrumbJsonLd,
+  generateLinksPageJsonLd,
+  serializeJsonLd,
+} from '@/lib/seo/jsonLd';
 
 export const revalidate = 60;
 
@@ -39,5 +44,35 @@ export default async function LinksPage() {
     email: socialMap?.email || settings?.contact_email || ''
   };
 
-  return <LinksClient links={links} profileData={profileData} />;
+  const baseUrl = getBaseSiteUrl(seoSettings?.canonical_base_url);
+  const linksJsonLd = seoSettings
+    ? generateLinksPageJsonLd(links, seoSettings, baseUrl)
+    : null;
+  const breadcrumbJsonLd = generateBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Links", path: "/links" },
+    ],
+    baseUrl
+  );
+
+  return (
+    <>
+      {linksJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(linksJsonLd),
+          }}
+        />
+      )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(breadcrumbJsonLd),
+        }}
+      />
+      <LinksClient links={links} profileData={profileData} />
+    </>
+  );
 }

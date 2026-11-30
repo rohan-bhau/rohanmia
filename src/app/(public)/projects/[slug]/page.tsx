@@ -4,7 +4,11 @@ import type { DbProjectRow } from "@/lib/db/projects";
 import CaseStudyClient from "./CaseStudyClient";
 import { buildDynamicMetadata, getBaseSiteUrl } from "@/lib/seo/metadata";
 import { getCachedProjects, getCachedSeoSettings } from "@/lib/publicData";
-import { generateProjectJsonLd, serializeJsonLd } from "@/lib/seo/jsonLd";
+import {
+  generateBreadcrumbJsonLd,
+  generateProjectJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo/jsonLd";
 
 export const revalidate = 60;
 
@@ -138,6 +142,15 @@ export default async function ProjectCaseStudyPage({
       )
     : null;
 
+  const breadcrumbJsonLd = generateBreadcrumbJsonLd(
+    [
+      { name: "Home", path: "/" },
+      { name: "Projects", path: "/projects" },
+      { name: rawProject.title, path: `/projects/${rawProject.slug}` },
+    ],
+    baseUrl
+  );
+
   return (
     <>
       {projectJsonLd && (
@@ -148,6 +161,12 @@ export default async function ProjectCaseStudyPage({
           }}
         />
       )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(breadcrumbJsonLd),
+        }}
+      />
       <CaseStudyClient project={project} prevProject={prev} nextProject={next} />
     </>
   );

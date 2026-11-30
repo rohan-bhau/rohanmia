@@ -196,7 +196,7 @@ export default function ContactClientView({
               <a
                 href={socialMap.linkedin}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="me noopener noreferrer"
                 title="LinkedIn Profile"
                 className="w-9 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors"
               >
@@ -207,7 +207,7 @@ export default function ContactClientView({
               <a
                 href={twitterUrl}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="me noopener noreferrer"
                 title="X / Twitter"
                 className="w-9 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors"
               >
@@ -218,7 +218,7 @@ export default function ContactClientView({
               <a
                 href={socialMap.github}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="me noopener noreferrer"
                 title="GitHub"
                 className="w-9 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors"
               >

@@ -159,7 +159,7 @@ export default function AboutClient({
                   <a
                     href={socialMap.linkedin}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="me noopener noreferrer"
                     className="p-2.5 rounded-xl text-neutral-400 hover:text-white transition-colors cursor-pointer"
                     title="LinkedIn"
                   >
@@ -172,7 +172,7 @@ export default function AboutClient({
                   <a
                     href={socialMap.github}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="me noopener noreferrer"
                     className="p-2.5 rounded-xl text-neutral-400 hover:text-white transition-colors cursor-pointer"
                     title="GitHub"
                   >
@@ -185,7 +185,7 @@ export default function AboutClient({
                   <a
                     href={socialMap.twitter}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="me noopener noreferrer"
                     className="p-2.5 rounded-xl text-neutral-400 hover:text-white transition-colors cursor-pointer"
                     title="X (Twitter)"
                   >

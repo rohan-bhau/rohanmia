@@ -24,11 +24,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
 
   const baseUrl = getBaseSiteUrl(seoSettings?.canonical_base_url);
-  const profileImage = toAbsoluteUrl(seoSettings?.profile_image_url, baseUrl);
+  const profileImages = Array.from(
+    new Set(
+      [
+        seoSettings?.profile_image_url,
+        seoSettings?.profile_image_variants?.square_1x1,
+        seoSettings?.profile_image_variants?.photo_4x3,
+        seoSettings?.profile_image_variants?.landscape_16x9,
+      ]
+        .map((url) => toAbsoluteUrl(url, baseUrl))
+        .filter((url): url is string => Boolean(url))
+    )
+  );
 
-  // Collect about carousel images
-  const aboutCarouselImages: string[] = [];
-  if (profileImage) aboutCarouselImages.push(profileImage);
+  // Collect about carousel images alongside profile portrait variants
+  const aboutCarouselImages: string[] = [...profileImages];
   if (aboutContent?.carousel_items && Array.isArray(aboutContent.carousel_items)) {
     for (const item of aboutContent.carousel_items) {
       const abs = toAbsoluteUrl(item?.image, baseUrl);
@@ -61,10 +71,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  // Build a lookup map of page SEO overrides
   const pageSeoMap = new Map((pageSeoList || []).map((p) => [p.page_path, p]));
 
-  // Standard public pages with their route paths and priority
   const standardPages: Array<{
     path: string;
     priority: number;
@@ -75,7 +83,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       path: "/",
       priority: 1.0,
       changeFrequency: "weekly",
-      images: profileImage ? [profileImage] : undefined,
+      images: profileImages.length > 0 ? profileImages : undefined,
     },
     {
       path: "/about",
@@ -101,7 +109,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       path: "/gallery",
-      priority: 0.7,
+      priority: 0.75,
       changeFrequency: "monthly",
       images: galleryImages.length > 0 ? galleryImages : undefined,
     },
@@ -112,13 +120,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       path: "/links",
-      priority: 0.8,
+      priority: 0.85,
       changeFrequency: "monthly",
-      images: profileImage ? [profileImage] : undefined,
+      images: profileImages.length > 0 ? profileImages : undefined,
     },
   ];
 
-  // Filter out pages that admin explicitly marked noindex
   const publicPageUrls: MetadataRoute.Sitemap = standardPages
     .filter((page) => {
       const override = pageSeoMap.get(page.path);
@@ -146,7 +153,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       };
     });
 
-  // Dynamic projects (filter out unindexed ones, use real updated_at date)
   const projectUrls: MetadataRoute.Sitemap = (projects || [])
     .filter((project) => project.no_index !== true)
     .map((project) => {
@@ -157,14 +163,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const projectCanonical =
         project.canonical_url || `${baseUrl}/projects/${project.slug}`;
 
-      const projectImg = toAbsoluteUrl(project.preview_image || project.og_image, baseUrl);
+      const projectImgs = Array.from(
+        new Set(
+          [project.preview_image, project.og_image]
+            .map((url) => toAbsoluteUrl(url, baseUrl))
+            .filter((url): url is string => Boolean(url))
+        )
+      );
 
       return {
         url: projectCanonical,
         lastModified: lastModDate,
         changeFrequency: "monthly",
         priority: project.featured ? 0.85 : 0.75,
-        images: projectImg ? [projectImg] : undefined,
+        images: projectImgs.length > 0 ? projectImgs : undefined,
       };
     });
 

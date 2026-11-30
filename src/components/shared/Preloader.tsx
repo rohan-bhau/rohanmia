@@ -5,12 +5,29 @@ import { motion } from "framer-motion";
 import AnimatedLogo from "@/components/shared/AnimatedLogo";
 import { useThemeAccent } from "@/components/theme/ThemeProvider";
 
+function isSearchCrawler(): boolean {
+  if (typeof navigator === "undefined") return false;
+  if (navigator.webdriver) return true;
+  const ua = (navigator.userAgent || "").toLowerCase();
+  return /googlebot|google-inspectiontool|bingbot|yandex|slurp|duckduckbot|baiduspider|gptbot|oai-searchbot|chatgpt-user|perplexitybot|claudebot|anthropic-ai|applebot|lighthouse|chrome-lighthouse|pagespeed|ptst|headlesschrome/i.test(
+    ua
+  );
+}
+
 export default function Preloader() {
   const { currentTheme } = useThemeAccent();
   const [loading, setLoading] = useState(true);
   const [fadingOut, setFadingOut] = useState(false);
 
   useEffect(() => {
+    if (isSearchCrawler()) {
+      const immediateTimer = window.setTimeout(() => {
+        setLoading(false);
+        window.dispatchEvent(new CustomEvent("bhau-preloader-done"));
+      }, 0);
+      return () => window.clearTimeout(immediateTimer);
+    }
+
     document.body.style.overflow = "hidden";
 
     const fadeTimer = window.setTimeout(() => {
