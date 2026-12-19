@@ -47,9 +47,125 @@ import FeaturedCaseStudies from "@/components/home/FeaturedCaseStudies";
 
 const CATEGORIES = ["All", "Full Stack", "Frontend", "Backend", "App"] as const;
 
+type ProjectWizardStep = 1 | 2 | 3 | 4 | 5 | 6;
+
+const PROJECT_WIZARD_STEPS: ReadonlyArray<{
+  step: ProjectWizardStep;
+  label: string;
+  subtitle: string;
+}> = [
+  {
+    step: 1,
+    label: "Basics",
+    subtitle: "Step 1 of 6: Identity, Mockup Visuals, Links & Core Stack",
+  },
+  {
+    step: 2,
+    label: "Story",
+    subtitle: "Step 2 of 6: Role, Audience, Overview, Motivation & Problem",
+  },
+  {
+    step: 3,
+    label: "Features",
+    subtitle: "Step 3 of 6: Key Product Features",
+  },
+  {
+    step: 4,
+    label: "Architecture",
+    subtitle: "Step 4 of 6: Solution, System Layers & Technical Decisions",
+  },
+  {
+    step: 5,
+    label: "Challenges",
+    subtitle: "Step 5 of 6: Engineering Challenges & Fixes",
+  },
+  {
+    step: 6,
+    label: "Outcomes",
+    subtitle: "Step 6 of 6: What I Learned & Optional Metrics",
+  },
+];
+
+function applyPositionPalettes(list: DbProjectRow[]): DbProjectRow[] {
+  return list.map((project, index) => {
+    const palette = getProjectPalette(index);
+    return {
+      ...project,
+      sort_order: index + 1,
+      gradient: palette.value,
+      accent_color: palette.accent,
+    };
+  });
+}
+
+function normalizeChallengesList(raw: unknown): Array<{
+  title: string;
+  description: string;
+  resolution: string;
+  impact: string;
+}> {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => {
+    const c = (item || {}) as Record<string, unknown>;
+    return {
+      title: typeof c.title === "string" ? c.title : "",
+      description:
+        typeof c.description === "string"
+          ? c.description
+          : typeof c.problem === "string"
+            ? c.problem
+            : "",
+      resolution:
+        typeof c.resolution === "string"
+          ? c.resolution
+          : typeof c.solution === "string"
+            ? c.solution
+            : "",
+      impact: typeof c.impact === "string" ? c.impact : "",
+    };
+  });
+}
+
+function serializeProjectForDiff(
+  project: Partial<DbProjectRow> | null,
+): string {
+  if (!project) return "";
+  return JSON.stringify({
+    title: project.title ?? "",
+    category: project.category ?? "Full Stack",
+    year: project.year ?? "",
+    tagline: project.tagline ?? "",
+    preview_image: project.preview_image ?? "",
+    hover_image: project.hover_image ?? "",
+    live_url: project.live_url ?? "",
+    github_url: project.github_url ?? "",
+    client_url: project.client_url ?? "",
+    server_url: project.server_url ?? "",
+    tech_stack: project.tech_stack ?? [],
+    role: project.role ?? "",
+    target_audience: project.target_audience ?? "",
+    overview: project.overview ?? "",
+    why_i_built_this: project.why_i_built_this ?? "",
+    problem: project.problem ?? "",
+    solution: project.solution ?? "",
+    key_features: project.key_features ?? [],
+    system_breakdown: project.system_breakdown ?? [],
+    technical_decisions: project.technical_decisions ?? [],
+    challenges: normalizeChallengesList(project.challenges),
+    metrics: project.metrics ?? [],
+    what_i_learned: project.what_i_learned ?? [],
+  });
+}
+
+type TechIconMetaMap = Record<
+  string,
+  { iconSlug?: string; brandColor?: string }
+>;
+
 interface AdminProjectsManagerProps {
   initialProjects: DbProjectRow[];
   initialFeatured?: DbFeaturedCaseStudyRow[];
+  initialTechIconMap?: TechIconMetaMap;
 }
 
 interface ProjectRepeaterField {
@@ -57,27 +173,32 @@ interface ProjectRepeaterField {
   label: string;
   placeholder?: string;
   multiline?: boolean;
-  commaSeparated?: boolean;
+  techPicker?: boolean;
 }
 
 function ProjectRepeater({
   title,
+  itemLabel,
   items,
   fields,
   maxItems,
+  techIconMap = {},
   onChange,
 }: {
   title: string;
+  itemLabel?: string;
   items: Record<string, unknown>[];
   fields: ProjectRepeaterField[];
   maxItems?: number;
+  techIconMap?: TechIconMetaMap;
   onChange: (items: Record<string, unknown>[]) => void;
 }) {
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 font-medium">
+        <span className="text-xs font-mono uppercase tracking-wider text-neutral-300 font-semibold">
           {title}
+          <span className="ml-2 text-neutral-500">({items.length})</span>
         </span>
         {maxItems === undefined || items.length < maxItems ? (
           <button
@@ -88,83 +209,153 @@ function ProjectRepeater({
                 Object.fromEntries(
                   fields.map((field) => [
                     field.key,
-                    field.commaSeparated ? [] : "",
+                    field.techPicker ? [] : "",
                   ]),
                 ),
               ])
             }
-            className="inline-flex items-center gap-1 text-[10px] font-mono text-neutral-300 hover:text-white"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-mono text-white transition-colors cursor-pointer"
           >
-            <Plus size={12} /> Add {title}
+            <Plus size={13} /> Add {itemLabel || title}
           </button>
         ) : null}
       </div>
+      {items.length === 0 ? (
+        <div className="p-6 rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.015] text-center">
+          <p className="text-xs font-mono text-neutral-500">
+            No {title.toLowerCase()} added yet. Click &ldquo;Add{" "}
+            {itemLabel || title}&rdquo; above.
+          </p>
+        </div>
+      ) : null}
       {items.map((item, index) => (
         <div
           key={index}
-          className="grid grid-cols-1 gap-3 p-4 rounded-xl bg-white/[0.02] border border-white/[0.06]"
+          className="space-y-3.5 p-5 rounded-2xl bg-white/[0.025] border border-white/[0.09]"
         >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400">
+              {itemLabel || title} #{index + 1}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onChange(items.filter((_, itemIndex) => itemIndex !== index))
+              }
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono text-neutral-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+            >
+              <X size={12} /> Remove
+            </button>
+          </div>
           {fields.map((field) => {
             const value = item[field.key];
-            const displayValue =
-              field.commaSeparated && Array.isArray(value)
-                ? value.join(", ")
-                : typeof value === "string"
-                  ? value
-                  : "";
+            const stringValue = typeof value === "string" ? value : "";
+            const arrayValue = Array.isArray(value)
+              ? value.filter((entry): entry is string => typeof entry === "string")
+              : [];
             const controlClass =
-              "w-full px-3 py-2.5 rounded-lg bg-white/[0.03] border border-white/[0.08] text-sm text-white placeholder:text-neutral-600 font-mono";
-            const handleChange = (nextValue: string) => {
+              "w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 leading-relaxed transition-colors font-sans";
+            const handleStringChange = (nextValue: string) => {
               const updated = [...items];
               updated[index] = {
                 ...item,
-                [field.key]: field.commaSeparated
-                  ? nextValue
-                      .split(",")
-                      .map((entry) => entry.trim())
-                      .filter(Boolean)
-                  : nextValue,
+                [field.key]: nextValue,
+              };
+              onChange(updated);
+            };
+            const handleArrayChange = (nextItems: string[]) => {
+              const updated = [...items];
+              updated[index] = {
+                ...item,
+                [field.key]: nextItems,
               };
               onChange(updated);
             };
 
+            if (field.techPicker) {
+              return (
+                <div
+                  key={field.key}
+                  className="space-y-2 text-xs font-mono text-neutral-300"
+                >
+                  <span className="block">{field.label}</span>
+                  <div className="flex flex-wrap gap-2 p-2.5 rounded-xl bg-black/40 border border-white/[0.1] min-h-[48px] items-center">
+                    {arrayValue.length === 0 ? (
+                      <span className="text-xs text-neutral-500 font-mono italic">
+                        No technologies added yet. Pick from database below.
+                      </span>
+                    ) : (
+                      arrayValue.map((tech, techIdx) => {
+                        const meta = techIconMap[tech.toLowerCase().trim()];
+                        return (
+                          <div
+                            key={`${tech}-${techIdx}`}
+                            className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/[0.1]"
+                          >
+                            <TechBadge
+                              name={tech}
+                              iconSlug={meta?.iconSlug}
+                              brandColor={meta?.brandColor}
+                              size="sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleArrayChange(
+                                  arrayValue.filter((_, i) => i !== techIdx),
+                                )
+                              }
+                              className="text-neutral-400 hover:text-rose-400 p-0.5 cursor-pointer transition-colors"
+                              title={`Remove ${tech}`}
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                  <TechAutocompleteInput
+                    onAddTech={(tech) => {
+                      if (tech && !arrayValue.includes(tech)) {
+                        handleArrayChange([...arrayValue, tech]);
+                      }
+                    }}
+                    placeholder={
+                      field.placeholder ||
+                      "Type tech name (e.g. Next.js, PostgreSQL, Socket.io)..."
+                    }
+                  />
+                </div>
+              );
+            }
+
             return (
               <label
                 key={field.key}
-                className="space-y-1 text-[10px] font-mono text-neutral-500"
+                className="block space-y-1.5 text-xs font-mono text-neutral-300"
               >
                 <span>{field.label}</span>
                 {field.multiline ? (
                   <textarea
-                    rows={5}
-                    value={displayValue}
+                    rows={4}
+                    value={stringValue}
                     placeholder={field.placeholder}
-                    onChange={(event) => handleChange(event.target.value)}
-                    className={`${controlClass} min-h-32 overflow-y-auto resize-y [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden`}
+                    onChange={(event) => handleStringChange(event.target.value)}
+                    className={`${controlClass} min-h-[112px] overflow-y-auto resize-y [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden`}
                   />
                 ) : (
                   <input
                     type="text"
-                    value={displayValue}
+                    value={stringValue}
                     placeholder={field.placeholder}
-                    onChange={(event) => handleChange(event.target.value)}
+                    onChange={(event) => handleStringChange(event.target.value)}
                     className={controlClass}
                   />
                 )}
               </label>
             );
           })}
-          <div className="sm:col-span-2 flex justify-end">
-            <button
-              type="button"
-              onClick={() =>
-                onChange(items.filter((_, itemIndex) => itemIndex !== index))
-              }
-              className="inline-flex items-center gap-1 text-[10px] font-mono text-neutral-500 hover:text-rose-400"
-            >
-              <X size={12} /> Remove
-            </button>
-          </div>
         </div>
       ))}
     </div>
@@ -174,6 +365,7 @@ function ProjectRepeater({
 export default function AdminProjectsManager({
   initialProjects,
   initialFeatured = [],
+  initialTechIconMap = {},
 }: AdminProjectsManagerProps) {
   const { currentTheme } = useThemeAccent();
   const { showToast } = useToast();
@@ -183,8 +375,10 @@ export default function AdminProjectsManager({
     "featured",
   );
 
-  // Instantaneous 0ms initial states
-  const [projects, setProjects] = useState<DbProjectRow[]>(initialProjects);
+  // Instantaneous 0ms initial states (strictly position-based palettes)
+  const [projects, setProjects] = useState<DbProjectRow[]>(() =>
+    applyPositionPalettes(initialProjects),
+  );
   const [featuredList, setFeaturedList] =
     useState<DbFeaturedCaseStudyRow[]>(initialFeatured);
   const featuredProjects = React.useMemo(
@@ -201,15 +395,23 @@ export default function AdminProjectsManager({
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
 
-  // 2-Step Project Modal State
-  const [projectModalStep, setProjectModalStep] = useState<1 | 2>(1);
+  // 6-Step Project Wizard Modal State
+  const [projectModalStep, setProjectModalStep] =
+    useState<ProjectWizardStep>(1);
   const [editingProject, setEditingProject] =
     useState<Partial<DbProjectRow> | null>(null);
+  const [initialProjectSnapshot, setInitialProjectSnapshot] = useState("");
   const [showClientRepoInput, setShowClientRepoInput] = useState(false);
   const [showServerRepoInput, setShowServerRepoInput] = useState(false);
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(
     null,
   );
+
+  const isEditProjectMode = Boolean(editingProject?.id);
+  const hasUnsavedProjectChanges = React.useMemo(() => {
+    if (!isEditProjectMode || !editingProject) return false;
+    return serializeProjectForDiff(editingProject) !== initialProjectSnapshot;
+  }, [isEditProjectMode, editingProject, initialProjectSnapshot]);
 
   // Featured Case Study Modal State
   const [editingFeatured, setEditingFeatured] =
@@ -263,42 +465,45 @@ export default function AdminProjectsManager({
     return filteredProjects.filter((_, i) => i % 2 === 1);
   }, [filteredProjects]);
 
-  // Mapped featured list for FeaturedCaseStudies component
+  // Mapped featured list for FeaturedCaseStudies component (strictly position-based palette)
   const mappedFeatured = React.useMemo(() => {
-    return featuredProjects.map((project) => ({
-      id: project.id,
-      slug: project.slug,
-      title: project.title,
-      tagline: project.tagline,
-      category: project.category as any,
-      featured: true,
-      role: project.role || "",
-      year: project.year || "",
-      targetAudience: project.target_audience || "",
-      overview: project.overview || "",
-      problem: project.problem || "",
-      solution: project.solution || "",
-      gradient: project.gradient,
-      accentColor: project.accent_color,
-      previewImage: project.preview_image,
-      hoverImage: project.hover_image,
-      githubUrl: project.github_url,
-      clientUrl: project.client_url,
-      serverUrl: project.server_url,
-      liveUrl: project.live_url,
-      techStack: project.tech_stack || [],
-      architecture: {
-        frontend: project.architecture?.frontend || [],
-        backend: project.architecture?.backend || [],
-        database: project.architecture?.database || [],
-        infrastructure: project.architecture?.infrastructure || [],
-      },
-      systemBreakdown: project.system_breakdown || [],
-      challenges: project.challenges || [],
-      technicalDecisions: project.technical_decisions || [],
-      keyFeatures: project.key_features || [],
-      metrics: project.metrics || [],
-    }));
+    return featuredProjects.map((project, index) => {
+      const palette = getProjectPalette(index);
+      return {
+        id: project.id,
+        slug: project.slug,
+        title: project.title,
+        tagline: project.tagline,
+        category: project.category as any,
+        featured: true,
+        role: project.role || "",
+        year: project.year || "",
+        targetAudience: project.target_audience || "",
+        overview: project.overview || "",
+        problem: project.problem || "",
+        solution: project.solution || "",
+        gradient: palette.value,
+        accentColor: palette.accent,
+        previewImage: project.preview_image,
+        hoverImage: project.hover_image,
+        githubUrl: project.github_url,
+        clientUrl: project.client_url,
+        serverUrl: project.server_url,
+        liveUrl: project.live_url,
+        techStack: project.tech_stack || [],
+        architecture: {
+          frontend: project.architecture?.frontend || [],
+          backend: project.architecture?.backend || [],
+          database: project.architecture?.database || [],
+          infrastructure: project.architecture?.infrastructure || [],
+        },
+        systemBreakdown: project.system_breakdown || [],
+        challenges: project.challenges || [],
+        technicalDecisions: project.technical_decisions || [],
+        keyFeatures: project.key_features || [],
+        metrics: project.metrics || [],
+      };
+    });
   }, [featuredProjects]);
 
   // =========================================================================
@@ -411,44 +616,191 @@ export default function AdminProjectsManager({
   };
 
   // =========================================================================
-  // REGULAR PROJECT HANDLERS (2-Step Validation & 0ms Optimistic Save)
+  // REGULAR PROJECT HANDLERS (6-Step Wizard Validation & 0ms Optimistic Save)
   // =========================================================================
+  const validateProjectStep = (
+    step: ProjectWizardStep,
+    strictAllFields: boolean,
+  ): string | null => {
+    if (!editingProject) return "No project selected.";
+
+    if (step === 1) {
+      if (!editingProject.title?.trim()) return "Project title is required.";
+      if (!editingProject.category?.trim()) return "Project category is required.";
+      if (strictAllFields && !editingProject.year?.trim()) {
+        return "Project year is required.";
+      }
+      if (!editingProject.tagline?.trim()) return "Project tagline is required.";
+      if (!editingProject.preview_image?.trim()) {
+        return "Upload Screen 1 (Main Thumbnail) before continuing.";
+      }
+      if (strictAllFields) {
+        const hasAnyLink = Boolean(
+          editingProject.live_url?.trim() ||
+            editingProject.github_url?.trim() ||
+            editingProject.client_url?.trim() ||
+            editingProject.server_url?.trim(),
+        );
+        if (!hasAnyLink) {
+          return "Add at least one link (Live Demo or GitHub Repository).";
+        }
+        if (
+          !Array.isArray(editingProject.tech_stack) ||
+          editingProject.tech_stack.length === 0
+        ) {
+          return "Add at least one technology to the Core Tech Stack.";
+        }
+      }
+      return null;
+    }
+
+    if (step === 2) {
+      if (strictAllFields && !editingProject.role?.trim()) {
+        return "Your role in this project is required.";
+      }
+      if (strictAllFields && !editingProject.target_audience?.trim()) {
+        return "Built For (Target Audience) is required.";
+      }
+      if (!editingProject.overview?.trim()) {
+        return "Project overview is required.";
+      }
+      if (strictAllFields && !editingProject.why_i_built_this?.trim()) {
+        return "Why I Built This is required.";
+      }
+      if (!editingProject.problem?.trim()) {
+        return "The Core Problem statement is required.";
+      }
+      return null;
+    }
+
+    if (step === 3 && strictAllFields) {
+      const features = Array.isArray(editingProject.key_features)
+        ? editingProject.key_features
+        : [];
+      const validFeatures = features.filter(
+        (f) => f?.title?.trim() && f?.description?.trim(),
+      );
+      if (validFeatures.length === 0) {
+        return "Add at least one Key Feature with both a title and description.";
+      }
+      return null;
+    }
+
+    if (step === 4) {
+      if (!editingProject.solution?.trim()) {
+        return "The Solution (How It Works) is required.";
+      }
+      if (strictAllFields) {
+        const layers = Array.isArray(editingProject.system_breakdown)
+          ? editingProject.system_breakdown
+          : [];
+        const validLayers = layers.filter(
+          (l) =>
+            l?.layer?.trim() &&
+            l?.description?.trim() &&
+            Array.isArray(l?.technologies) &&
+            l.technologies.length > 0,
+        );
+        if (validLayers.length === 0) {
+          return "Add at least one System Layer with name, responsibility, and technologies.";
+        }
+        const decisions = Array.isArray(editingProject.technical_decisions)
+          ? editingProject.technical_decisions
+          : [];
+        const validDecisions = decisions.filter(
+          (d) =>
+            d?.decision?.trim() &&
+            d?.rationale?.trim() &&
+            d?.tradeoff?.trim(),
+        );
+        if (validDecisions.length === 0) {
+          return "Add at least one Technical Decision with decision, rationale, and tradeoff.";
+        }
+      }
+      return null;
+    }
+
+    if (step === 5 && strictAllFields) {
+      const challenges = normalizeChallengesList(editingProject.challenges);
+      const validChallenges = challenges.filter(
+        (c) =>
+          c.title.trim() &&
+          c.description.trim() &&
+          c.resolution.trim() &&
+          c.impact.trim(),
+      );
+      if (validChallenges.length === 0) {
+        return "Add at least one Challenge with title, problem, fix, and outcome.";
+      }
+      return null;
+    }
+
+    if (step === 6 && strictAllFields) {
+      const lessons = (editingProject.what_i_learned || [])
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (lessons.length === 0) {
+        return "Add at least one takeaway under What I Learned.";
+      }
+      const metrics = Array.isArray(editingProject.metrics)
+        ? editingProject.metrics
+        : [];
+      const hasIncompleteMetric = metrics.some((m) => {
+        const hasLabel = Boolean(m?.label?.trim());
+        const hasValue = Boolean(m?.value?.trim());
+        return hasLabel !== hasValue;
+      });
+      if (hasIncompleteMetric) {
+        return "Complete both label and value for added metrics, or remove incomplete rows.";
+      }
+      return null;
+    }
+
+    return null;
+  };
+
+  const handleGoToProjectStep = (targetStep: ProjectWizardStep) => {
+    if (isEditProjectMode || targetStep <= projectModalStep) {
+      setProjectModalStep(targetStep);
+      return;
+    }
+    for (
+      let step = projectModalStep;
+      step < targetStep;
+      step = (step + 1) as ProjectWizardStep
+    ) {
+      const err = validateProjectStep(step, true);
+      if (err) {
+        setProjectModalStep(step);
+        showToast(err, "error");
+        return;
+      }
+    }
+    setProjectModalStep(targetStep);
+  };
+
   const handleSaveProject = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingProject?.title?.trim()) {
-      showToast("Project title is required.", "error");
-      setProjectModalStep(1);
-      return;
-    }
-    if (!editingProject.tagline?.trim()) {
-      showToast("Project tagline is required.", "error");
-      setProjectModalStep(1);
-      return;
-    }
-    if (!editingProject.preview_image?.trim()) {
-      showToast("Upload a main project thumbnail before saving.", "error");
-      setProjectModalStep(1);
-      return;
-    }
-
-    // Step 2 Validation: Case Study Context is mandatory!
-    if (!editingProject?.overview?.trim()) {
-      showToast("Case study overview is required.", "error");
-      setProjectModalStep(2);
-      return;
-    }
-    if (!editingProject?.problem?.trim()) {
-      showToast("Case study problem statement is required.", "error");
-      setProjectModalStep(2);
-      return;
-    }
-    if (!editingProject?.solution?.trim()) {
-      showToast("Case study architectural solution is required.", "error");
-      setProjectModalStep(2);
-      return;
-    }
+    if (!editingProject) return;
 
     const isNew = !editingProject.id;
+    if (!isNew && !hasUnsavedProjectChanges) {
+      return;
+    }
+
+    const stepsToValidate: ProjectWizardStep[] = isNew
+      ? [1, 2, 3, 4, 5, 6]
+      : [1, 2, 4];
+
+    for (const step of stepsToValidate) {
+      const err = validateProjectStep(step, isNew);
+      if (err) {
+        setProjectModalStep(step);
+        showToast(err, "error");
+        return;
+      }
+    }
+
     const projId = editingProject.id || `proj_${Date.now()}`;
     const slug =
       editingProject.slug?.trim() ||
@@ -460,13 +812,33 @@ export default function AdminProjectsManager({
     const projectIndex = isNew
       ? projects.length
       : projects.findIndex((project) => project.id === editingProject.id);
-    const featuredIndex = editingProject.featured
-      ? featuredProjects.findIndex(
-          (project) => project.id === editingProject.id,
-        )
-      : -1;
-    const palette = getProjectPalette(
-      featuredIndex >= 0 ? featuredIndex : Math.max(projectIndex, 0),
+    const palette = getProjectPalette(Math.max(projectIndex, 0));
+
+    const cleanedLessons = (editingProject.what_i_learned || [])
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    const cleanedFeatures = (editingProject.key_features || []).filter(
+      (f: any) => f?.title?.trim() || f?.description?.trim(),
+    );
+    const cleanedLayers = (editingProject.system_breakdown || []).filter(
+      (l: any) => l?.layer?.trim() || l?.description?.trim(),
+    );
+    const cleanedDecisions = (editingProject.technical_decisions || []).filter(
+      (d: any) =>
+        d?.decision?.trim() || d?.rationale?.trim() || d?.tradeoff?.trim(),
+    );
+    const cleanedChallenges = normalizeChallengesList(
+      editingProject.challenges,
+    ).filter(
+      (c) =>
+        c.title.trim() ||
+        c.description.trim() ||
+        c.resolution.trim() ||
+        c.impact.trim(),
+    );
+    const cleanedMetrics = (editingProject.metrics || []).filter(
+      (m: any) => m?.label?.trim() || m?.value?.trim(),
     );
 
     const savedData: DbProjectRow = {
@@ -477,13 +849,13 @@ export default function AdminProjectsManager({
       category: editingProject.category || "Full Stack",
       featured: Boolean(editingProject.featured),
       featured_sort_order: editingProject.featured_sort_order || 0,
-      role: editingProject.role || "",
-      year: editingProject.year || "",
-      target_audience: editingProject.target_audience || "",
+      role: editingProject.role?.trim() || "",
+      year: editingProject.year?.trim() || "",
+      target_audience: editingProject.target_audience?.trim() || "",
       why_i_built_this: editingProject.why_i_built_this?.trim() || "",
-      overview: editingProject.overview.trim(),
-      problem: editingProject.problem.trim(),
-      solution: editingProject.solution.trim(),
+      overview: editingProject.overview?.trim() || "",
+      problem: editingProject.problem?.trim() || "",
+      solution: editingProject.solution?.trim() || "",
       gradient: palette.value,
       accent_color: palette.accent,
       preview_image: editingProject.preview_image || "",
@@ -499,29 +871,29 @@ export default function AdminProjectsManager({
         database: [],
         infrastructure: [],
       },
-      system_breakdown: editingProject.system_breakdown || [],
-      challenges: editingProject.challenges || [],
-      technical_decisions: editingProject.technical_decisions || [],
-      key_features: editingProject.key_features || [],
-      metrics: editingProject.metrics || [],
+      system_breakdown: cleanedLayers,
+      challenges: cleanedChallenges,
+      technical_decisions: cleanedDecisions,
+      key_features: cleanedFeatures,
+      metrics: cleanedMetrics,
       directory_tree: editingProject.directory_tree || "",
       code_snippet: editingProject.code_snippet || {},
       backend_architecture: editingProject.backend_architecture || {},
-      what_i_learned: editingProject.what_i_learned || [],
-      sort_order: editingProject.sort_order ?? (isNew ? projects.length : 0),
-      created_at: new Date().toISOString(),
+      what_i_learned: cleanedLessons,
+      sort_order:
+        editingProject.sort_order ?? (isNew ? projects.length + 1 : 1),
+      created_at: editingProject.created_at || new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
-    // 0ms Optimistic UI update
+    // 0ms Optimistic UI update with strict position-based palette
     setProjects((prev) => {
       const idx = prev.findIndex((p) => p.id === projId);
-      if (idx !== -1) {
-        const updated = [...prev];
-        updated[idx] = savedData;
-        return updated;
-      }
-      return [...prev, savedData];
+      const nextList =
+        idx !== -1
+          ? prev.map((item, i) => (i === idx ? savedData : item))
+          : [...prev, savedData];
+      return applyPositionPalettes(nextList);
     });
 
     showToast(
@@ -529,6 +901,7 @@ export default function AdminProjectsManager({
       "success",
     );
     setEditingProject(null);
+    setInitialProjectSnapshot("");
     setProjectModalStep(1);
 
     // Persist in background
@@ -541,29 +914,26 @@ export default function AdminProjectsManager({
     if (!deletingProjectId) return;
     const targetId = deletingProjectId;
     setDeletingProjectId(null);
-    const remainingFeatured = featuredProjects.filter(
-      (project) => project.id !== targetId,
-    );
-    const reorderedFeatured = new Map(
-      remainingFeatured.map((project, index) => {
-        const palette = getProjectPalette(index);
-        return [
-          project.id,
-          {
-            ...project,
-            featured_sort_order: index + 1,
-            gradient: palette.value,
-            accent_color: palette.accent,
-          },
-        ];
-      }),
+    const remainingFeaturedIds = new Map(
+      featuredProjects
+        .filter((project) => project.id !== targetId)
+        .map((project, index) => [project.id, index + 1]),
     );
 
-    // 0ms Optimistic UI removal
+    // 0ms Optimistic UI removal + instant position-based recoloring
     setProjects((prev) =>
-      prev
-        .filter((project) => project.id !== targetId)
-        .map((project) => reorderedFeatured.get(project.id) || project),
+      applyPositionPalettes(
+        prev
+          .filter((project) => project.id !== targetId)
+          .map((project) =>
+            remainingFeaturedIds.has(project.id)
+              ? {
+                  ...project,
+                  featured_sort_order: remainingFeaturedIds.get(project.id)!,
+                }
+              : project,
+          ),
+      ),
     );
     showToast("Project deleted successfully.", "success");
 
@@ -572,7 +942,7 @@ export default function AdminProjectsManager({
     });
   };
 
-  // Move Project Up/Down (0ms Optimistic)
+  // Move Project Up/Down (0ms Optimistic + Instant Position-Based Recoloring)
   const handleMoveProject = async (id: string, direction: "up" | "down") => {
     const curIdx = projects.findIndex((p) => p.id === id);
     if (curIdx === -1) return;
@@ -582,17 +952,18 @@ export default function AdminProjectsManager({
     const reordered = [...projects];
     const [moved] = reordered.splice(curIdx, 1);
     reordered.splice(targetIdx, 0, moved);
+    const withPalettes = applyPositionPalettes(reordered);
 
     // 0ms Optimistic UI
-    setProjects(reordered);
+    setProjects(withPalettes);
 
-    const ids = reordered.map((p) => p.id);
+    const ids = withPalettes.map((p) => p.id);
     startTransition(async () => {
       await reorderAdminProjects(ids);
     });
   };
 
-  // Drop Project (0ms Optimistic)
+  // Drop Project (0ms Optimistic + Instant Position-Based Recoloring)
   const handleDropProject = (e: React.DragEvent, dropIdx: number) => {
     e.preventDefault();
     if (draggedProjIdx === null || draggedProjIdx === dropIdx) {
@@ -604,12 +975,13 @@ export default function AdminProjectsManager({
     const reordered = [...projects];
     const [moved] = reordered.splice(draggedProjIdx, 1);
     reordered.splice(dropIdx, 0, moved);
+    const withPalettes = applyPositionPalettes(reordered);
 
-    setProjects(reordered);
+    setProjects(withPalettes);
     setDraggedProjIdx(null);
     setDragOverProjIdx(null);
 
-    const ids = reordered.map((p) => p.id);
+    const ids = withPalettes.map((p) => p.id);
     startTransition(async () => {
       await reorderAdminProjects(ids);
     });
@@ -772,14 +1144,20 @@ export default function AdminProjectsManager({
   };
 
   const startNewProject = () => {
+    const defaultPalette = getProjectPalette(projects.length);
     setEditingProject({
       title: "",
       tagline: "",
       category: "Full Stack",
+      year: String(new Date().getFullYear()),
+      role: "Solo Full-Stack Developer",
+      target_audience: "",
       overview: "",
       why_i_built_this: "",
       problem: "",
       solution: "",
+      gradient: defaultPalette.value,
+      accent_color: defaultPalette.accent,
       preview_image: "",
       hover_image: "",
       live_url: "",
@@ -787,14 +1165,30 @@ export default function AdminProjectsManager({
       client_url: "",
       server_url: "",
       tech_stack: [],
+      key_features: [{ title: "", description: "" }],
+      system_breakdown: [{ layer: "", description: "", technologies: [] }],
+      technical_decisions: [{ decision: "", rationale: "", tradeoff: "" }],
+      challenges: [{ title: "", description: "", resolution: "", impact: "" }],
+      metrics: [],
+      what_i_learned: [""],
     });
+    setInitialProjectSnapshot("");
     setShowClientRepoInput(false);
     setShowServerRepoInput(false);
     setProjectModalStep(1);
   };
 
   const openProjectEditor = (project: DbProjectRow) => {
-    setEditingProject(project);
+    const existingLessons = Array.isArray(project.what_i_learned)
+      ? project.what_i_learned
+      : [];
+    const normalizedProject: Partial<DbProjectRow> = {
+      ...project,
+      challenges: normalizeChallengesList(project.challenges),
+      what_i_learned: existingLessons.length > 0 ? existingLessons : [""],
+    };
+    setEditingProject(normalizedProject);
+    setInitialProjectSnapshot(serializeProjectForDiff(normalizedProject));
     setShowClientRepoInput(Boolean(project.client_url));
     setShowServerRepoInput(Boolean(project.server_url));
     setProjectModalStep(1);
@@ -1132,70 +1526,279 @@ export default function AdminProjectsManager({
       )}
 
       {/* =========================================================================
-          MODAL 1: 2-STEP REGULAR PROJECT & CASE STUDY MODAL
-          Step 1: General Info, Dual Images (Protected URL), Repos, Tech Stack
-          Step 2: Full Case Study Architecture (Mandatory to save!)
+          MODAL 1: 6-STEP PROJECT & CASE STUDY WIZARD
+          Fixed title + Save button + compact horizontal stepper + fixed footer.
          ========================================================================= */}
       <AdminModal
         isOpen={Boolean(editingProject)}
-        onClose={() => setEditingProject(null)}
+        onClose={() => {
+          setEditingProject(null);
+          setInitialProjectSnapshot("");
+          setProjectModalStep(1);
+        }}
         title={
-          editingProject?.id
-            ? "Edit Project & Case Study"
-            : "Create Project & Case Study"
+          isEditProjectMode
+            ? `Edit Project: ${editingProject?.title || "Untitled"}`
+            : "Add New Project"
         }
-        subtitle={
-          projectModalStep === 1
-            ? "Step 1 of 2: General Identity & Dual Mockup Images"
-            : "Step 2 of 2: Mandatory System Architecture Case Study"
+        headerActions={
+          isEditProjectMode ? (
+            <button
+              type="submit"
+              form="project-wizard-form"
+              disabled={!hasUnsavedProjectChanges || isPending}
+              style={
+                hasUnsavedProjectChanges && !isPending
+                  ? {
+                      backgroundColor: currentTheme.primary,
+                      color: currentTheme.contrastText,
+                      boxShadow: `0 0 14px ${currentTheme.glow}`,
+                    }
+                  : undefined
+              }
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl font-semibold text-xs tracking-tight transition-all ${
+                hasUnsavedProjectChanges && !isPending
+                  ? "cursor-pointer hover:brightness-110"
+                  : "bg-white/[0.05] text-neutral-500 border border-white/[0.08] cursor-not-allowed"
+              }`}
+            >
+              {isPending ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Check size={13} />
+              )}
+              <span>Save Changes</span>
+            </button>
+          ) : undefined
         }
-        maxWidth="max-w-2xl"
+        stickyHeader={
+          editingProject ? (
+            <div className="flex items-start justify-between px-0.5">
+              {PROJECT_WIZARD_STEPS.map((item, idx) => {
+                const isCompleted = item.step < projectModalStep;
+                const isActive = item.step === projectModalStep;
+                const isLast = idx === PROJECT_WIZARD_STEPS.length - 1;
+
+                return (
+                  <React.Fragment key={item.step}>
+                    <button
+                      type="button"
+                      onClick={() => handleGoToProjectStep(item.step)}
+                      className="group flex flex-col items-center gap-1 shrink-0 cursor-pointer focus:outline-none"
+                      title={
+                        isEditProjectMode
+                          ? `Jump to ${item.label}`
+                          : `Step ${item.step}: ${item.label}`
+                      }
+                    >
+                      <span
+                        className="size-6 rounded-full flex items-center justify-center transition-all duration-200"
+                        style={
+                          isCompleted
+                            ? {
+                                backgroundColor: currentTheme.primary,
+                                boxShadow: `0 0 10px ${currentTheme.glow}`,
+                              }
+                            : isActive
+                              ? {
+                                  backgroundColor: "#0c0e14",
+                                  border: `2px solid ${currentTheme.primary}`,
+                                  boxShadow: `0 0 10px ${currentTheme.glow}`,
+                                }
+                              : {
+                                  backgroundColor: "#0c0e14",
+                                  border: "1.5px solid rgba(255,255,255,0.18)",
+                                }
+                        }
+                      >
+                        {isCompleted ? (
+                          <Check
+                            size={12}
+                            strokeWidth={2.75}
+                            className="text-white"
+                          />
+                        ) : isActive ? (
+                          <span
+                            className="size-2 rounded-full"
+                            style={{ backgroundColor: currentTheme.primary }}
+                          />
+                        ) : (
+                          <span className="size-1.5 rounded-full bg-white/25 group-hover:bg-white/45 transition-colors" />
+                        )}
+                      </span>
+
+                      <span
+                        className={`text-[10px] font-mono tracking-tight leading-none transition-colors ${
+                          isActive
+                            ? "text-white font-semibold"
+                            : isCompleted
+                              ? "text-neutral-300 group-hover:text-white"
+                              : "text-neutral-500 group-hover:text-neutral-300"
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </button>
+
+                    {!isLast && (
+                      <div
+                        aria-hidden="true"
+                        className="h-[2px] flex-1 mt-3 mx-1 sm:mx-1.5 rounded-full transition-colors duration-200"
+                        style={{
+                          backgroundColor: isCompleted
+                            ? currentTheme.primary
+                            : "rgba(255,255,255,0.12)",
+                        }}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          ) : undefined
+        }
+        stickyFooter={
+          editingProject ? (
+            isEditProjectMode ? (
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingProject(null);
+                    setInitialProjectSnapshot("");
+                    setProjectModalStep(1);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-mono text-neutral-400 hover:text-white hover:bg-white/[0.05] border border-white/[0.08] transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={projectModalStep === 1}
+                    onClick={() =>
+                      setProjectModalStep(
+                        (projectModalStep - 1) as ProjectWizardStep,
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-xs font-mono text-neutral-200 border border-white/[0.1] transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <ArrowLeft size={13} />
+                    <span>Prev</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={projectModalStep === 6}
+                    onClick={() =>
+                      setProjectModalStep(
+                        (projectModalStep + 1) as ProjectWizardStep,
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-xs font-mono text-white border border-white/[0.12] transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <span>Next</span>
+                    <ArrowRight size={13} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                {projectModalStep === 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingProject(null);
+                      setInitialProjectSnapshot("");
+                      setProjectModalStep(1);
+                    }}
+                    className="px-4 py-2 rounded-xl text-xs font-mono text-neutral-400 hover:text-white hover:bg-white/[0.05] border border-white/[0.08] transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setProjectModalStep(
+                        (projectModalStep - 1) as ProjectWizardStep,
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-xs font-mono text-neutral-200 border border-white/[0.1] transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft size={13} />
+                    <span>
+                      Back: {PROJECT_WIZARD_STEPS[projectModalStep - 2]?.label}
+                    </span>
+                  </button>
+                )}
+
+                {projectModalStep < 6 ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleGoToProjectStep(
+                        (projectModalStep + 1) as ProjectWizardStep,
+                      )
+                    }
+                    className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-white hover:bg-neutral-200 text-black font-semibold text-xs tracking-tight transition-all cursor-pointer"
+                  >
+                    <span>
+                      Next: {PROJECT_WIZARD_STEPS[projectModalStep]?.label}
+                    </span>
+                    <ArrowRight size={14} />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    form="project-wizard-form"
+                    disabled={isPending}
+                    style={{
+                      backgroundColor: currentTheme.primary,
+                      color: currentTheme.contrastText,
+                      boxShadow: `0 0 18px ${currentTheme.glow}`,
+                    }}
+                    className="inline-flex items-center gap-2 px-6 py-2 rounded-xl font-semibold text-xs tracking-tight transition-all cursor-pointer hover:brightness-110 disabled:opacity-50"
+                  >
+                    {isPending ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Check size={14} />
+                    )}
+                    <span>Create Project</span>
+                  </button>
+                )}
+              </div>
+            )
+          ) : undefined
+        }
+        maxWidth="max-w-3xl"
       >
         {editingProject && (
-          <form onSubmit={handleSaveProject} className="space-y-5">
-            {/* Step Navigation Indicator */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setProjectModalStep(1)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-mono transition-all cursor-pointer ${
-                    projectModalStep === 1
-                      ? "bg-white text-black font-semibold"
-                      : "text-neutral-400 hover:text-white"
-                  }`}
-                >
-                  <span>1. General &amp; Visuals</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setProjectModalStep(2)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-mono transition-all cursor-pointer ${
-                    projectModalStep === 2
-                      ? "bg-white text-black font-semibold"
-                      : "text-neutral-400 hover:text-white"
-                  }`}
-                >
-                  <span>2. Case Study Content *</span>
-                </button>
-              </div>
+          <form
+            id="project-wizard-form"
+            onSubmit={handleSaveProject}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                (e.target as HTMLElement)?.tagName === "INPUT"
+              ) {
+                e.preventDefault();
+              }
+            }}
+            className="space-y-5"
+          >
 
-              <span className="text-[10px] font-mono text-neutral-500">
-                {projectModalStep === 1 ? "Next: Case Study" : "Step 2 of 2"}
-              </span>
-            </div>
-
-            {/* ================= STEP 1: GENERAL INFO & VISUALS ================= */}
+            {/* ================= STEP 1: BASICS, VISUALS, LINKS & CORE STACK ================= */}
             {projectModalStep === 1 && (
-              <div className="space-y-4 animate-in fade-in duration-150">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="space-y-1 sm:col-span-2">
-                    <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
+              <div className="space-y-5 animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                  <div className="space-y-1.5 sm:col-span-6">
+                    <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
                       Project Title *
                     </label>
                     <input
                       type="text"
-                      required
                       value={editingProject.title || ""}
                       onChange={(e) =>
                         setEditingProject({
@@ -1203,13 +1806,13 @@ export default function AdminProjectsManager({
                           title: e.target.value,
                         })
                       }
-                      placeholder="e.g. Reserva"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] focus:border-white/30 focus:outline-none text-xs text-white placeholder:text-neutral-600 font-mono"
+                      placeholder="e.g. Vireo"
+                      className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans"
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
+                  <div className="space-y-1.5 sm:col-span-4">
+                    <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
                       Category *
                     </label>
                     <select
@@ -1220,7 +1823,7 @@ export default function AdminProjectsManager({
                           category: e.target.value,
                         })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0c0e14] border border-white/[0.08] focus:border-white/30 focus:outline-none text-xs text-white font-mono"
+                      className="w-full px-4 py-3 rounded-xl bg-[#0c0e14] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white font-sans"
                     >
                       <option value="Full Stack">Full Stack</option>
                       <option value="Frontend">Frontend</option>
@@ -1228,31 +1831,10 @@ export default function AdminProjectsManager({
                       <option value="App">App</option>
                     </select>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                  <div className="space-y-1 sm:col-span-3">
-                    <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                      Tagline / Catchphrase *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={editingProject.tagline || ""}
-                      onChange={(e) =>
-                        setEditingProject({
-                          ...editingProject,
-                          tagline: e.target.value,
-                        })
-                      }
-                      placeholder="e.g. Instant facility booking with atomic concurrency locks"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] focus:border-white/30 focus:outline-none text-xs text-white placeholder:text-neutral-600 font-mono"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                      Year
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                      Year *
                     </label>
                     <input
                       type="text"
@@ -1263,25 +1845,44 @@ export default function AdminProjectsManager({
                           year: e.target.value,
                         })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] focus:border-white/30 focus:outline-none text-xs text-white placeholder:text-neutral-600 font-mono"
+                      placeholder="2026"
+                      className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-mono"
                     />
                   </div>
                 </div>
 
-                {/* DUAL IMAGES UPLOAD (Protected link, cannot mess up URL) */}
-                <div className="space-y-3 p-3.5 rounded-2xl bg-black/40 border border-white/[0.06]">
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 block font-semibold">
-                    Dual Mockup Images (Screen 1 &amp; Screen 2 Hover Reveal)
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                    Tagline / Short Description *
+                  </label>
+                  <input
+                    type="text"
+                    value={editingProject.tagline || ""}
+                    onChange={(e) =>
+                      setEditingProject({
+                        ...editingProject,
+                        tagline: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. Real-time collaborative workspace with integrated payments and media pipelines"
+                    className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans"
+                  />
+                </div>
+
+                {/* DUAL MOCKUP IMAGES UPLOAD */}
+                <div className="space-y-3 p-4 rounded-2xl bg-black/40 border border-white/[0.08]">
+                  <span className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-semibold">
+                    Product Visuals (Screen 1 &amp; Screen 2 Hover Reveal)
                   </span>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Screen 1: Main Preview Thumbnail */}
-                    <div className="space-y-2 p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
-                      <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                    {/* Screen 1 */}
+                    <div className="space-y-2.5 p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.08]">
+                      <label className="text-xs font-mono text-neutral-300 block font-medium">
                         Screen 1: Main Thumbnail *
                       </label>
 
-                      <div className="relative w-full h-28 rounded-xl overflow-hidden bg-neutral-950 border border-white/10 flex items-center justify-center">
+                      <div className="relative w-full h-36 rounded-xl overflow-hidden bg-neutral-950 border border-white/10 flex items-center justify-center">
                         {editingProject.preview_image ? (
                           <Image
                             src={editingProject.preview_image}
@@ -1290,8 +1891,8 @@ export default function AdminProjectsManager({
                             className="object-cover object-top"
                           />
                         ) : (
-                          <span className="text-xs font-mono text-neutral-600">
-                            No thumbnail
+                          <span className="text-xs font-mono text-neutral-500">
+                            No thumbnail uploaded
                           </span>
                         )}
                       </div>
@@ -1301,12 +1902,12 @@ export default function AdminProjectsManager({
                           type="button"
                           disabled={uploadingProjMain}
                           onClick={() => projMainFileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-mono text-white border border-white/[0.1] transition-all cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-xs font-mono text-white border border-white/[0.12] transition-all cursor-pointer disabled:opacity-50"
                         >
                           {uploadingProjMain ? (
-                            <Loader2 size={13} className="animate-spin" />
+                            <Loader2 size={14} className="animate-spin" />
                           ) : (
-                            <UploadCloud size={13} />
+                            <UploadCloud size={14} />
                           )}
                           <span>
                             {editingProject.preview_image
@@ -1331,22 +1932,22 @@ export default function AdminProjectsManager({
                                 preview_image: "",
                               })
                             }
-                            className="p-1.5 text-neutral-400 hover:text-rose-400"
+                            className="p-2 text-neutral-400 hover:text-rose-400 cursor-pointer"
                             title="Remove Image"
                           >
-                            <X size={13} />
+                            <X size={14} />
                           </button>
                         )}
                       </div>
                     </div>
 
-                    {/* Screen 2: Hover Mockup */}
-                    <div className="space-y-2 p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
-                      <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-300 block font-medium">
-                        Screen 2: Hover Mockup (Secondary)
+                    {/* Screen 2 */}
+                    <div className="space-y-2.5 p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.08]">
+                      <label className="text-xs font-mono text-neutral-300 block font-medium">
+                        Screen 2: Secondary Mockup
                       </label>
 
-                      <div className="relative w-full h-28 rounded-xl overflow-hidden bg-neutral-950 border border-white/10 flex items-center justify-center">
+                      <div className="relative w-full h-36 rounded-xl overflow-hidden bg-neutral-950 border border-white/10 flex items-center justify-center">
                         {editingProject.hover_image ? (
                           <Image
                             src={editingProject.hover_image}
@@ -1355,8 +1956,8 @@ export default function AdminProjectsManager({
                             className="object-cover object-top"
                           />
                         ) : (
-                          <span className="text-xs font-mono text-neutral-600">
-                            No hover mockup
+                          <span className="text-xs font-mono text-neutral-500">
+                            No secondary mockup
                           </span>
                         )}
                       </div>
@@ -1366,12 +1967,12 @@ export default function AdminProjectsManager({
                           type="button"
                           disabled={uploadingProjHover}
                           onClick={() => projHoverFileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-mono text-white border border-white/[0.1] transition-all cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-xs font-mono text-white border border-white/[0.12] transition-all cursor-pointer disabled:opacity-50"
                         >
                           {uploadingProjHover ? (
-                            <Loader2 size={13} className="animate-spin" />
+                            <Loader2 size={14} className="animate-spin" />
                           ) : (
-                            <UploadCloud size={13} />
+                            <UploadCloud size={14} />
                           )}
                           <span>
                             {editingProject.hover_image
@@ -1396,10 +1997,10 @@ export default function AdminProjectsManager({
                                 hover_image: "",
                               })
                             }
-                            className="p-1.5 text-neutral-400 hover:text-rose-400"
+                            className="p-2 text-neutral-400 hover:text-rose-400 cursor-pointer"
                             title="Remove Mockup"
                           >
-                            <X size={13} />
+                            <X size={14} />
                           </button>
                         )}
                       </div>
@@ -1408,8 +2009,8 @@ export default function AdminProjectsManager({
                 </div>
 
                 {/* Live Demo URL */}
-                <div className="space-y-1">
-                  <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
                     Live Demo URL
                   </label>
                   <input
@@ -1421,24 +2022,24 @@ export default function AdminProjectsManager({
                         live_url: e.target.value,
                       })
                     }
-                    placeholder="https://..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] focus:border-white/30 focus:outline-none text-xs text-white placeholder:text-neutral-600 font-mono"
+                    placeholder="https://your-project.vercel.app"
+                    className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-mono"
                   />
                 </div>
 
-                {/* Repositories: Interactive Buttons to reveal Frontend / Backend repos */}
-                <div className="space-y-2 p-3.5 rounded-2xl bg-black/40 border border-white/[0.06]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                      Repositories (GitHub Links)
+                {/* Repositories */}
+                <div className="space-y-3 p-4 rounded-2xl bg-black/40 border border-white/[0.08]">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-mono uppercase tracking-wider text-neutral-300 font-semibold">
+                      GitHub Repositories
                     </span>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       {!showClientRepoInput && (
                         <button
                           type="button"
                           onClick={() => setShowClientRepoInput(true)}
-                          className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[10px] font-mono text-neutral-300 hover:text-white border border-white/[0.08] cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-mono text-neutral-200 hover:text-white border border-white/[0.1] cursor-pointer"
                         >
                           + Frontend Repo
                         </button>
@@ -1447,7 +2048,7 @@ export default function AdminProjectsManager({
                         <button
                           type="button"
                           onClick={() => setShowServerRepoInput(true)}
-                          className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[10px] font-mono text-neutral-300 hover:text-white border border-white/[0.08] cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-mono text-neutral-200 hover:text-white border border-white/[0.1] cursor-pointer"
                         >
                           + Backend Repo
                         </button>
@@ -1455,9 +2056,8 @@ export default function AdminProjectsManager({
                     </div>
                   </div>
 
-                  {/* Main / Monorepo GitHub */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-mono text-neutral-500 block">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-mono text-neutral-400 block">
                       Main / Combined GitHub Repo
                     </label>
                     <input
@@ -1470,15 +2070,14 @@ export default function AdminProjectsManager({
                         })
                       }
                       placeholder="https://github.com/rohan-mia/..."
-                      className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs text-white placeholder:text-neutral-600 font-mono"
+                      className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-mono"
                     />
                   </div>
 
-                  {/* Client Repo Input */}
                   {showClientRepoInput && (
-                    <div className="space-y-1 relative animate-in fade-in">
+                    <div className="space-y-1.5 animate-in fade-in">
                       <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-mono text-neutral-500 block">
+                        <label className="text-xs font-mono text-neutral-400 block">
                           Client / Frontend Repo URL
                         </label>
                         <button
@@ -1490,7 +2089,7 @@ export default function AdminProjectsManager({
                               client_url: "",
                             });
                           }}
-                          className="text-[10px] text-neutral-500 hover:text-rose-400"
+                          className="text-xs font-mono text-neutral-400 hover:text-rose-400 cursor-pointer"
                         >
                           Remove
                         </button>
@@ -1505,16 +2104,15 @@ export default function AdminProjectsManager({
                           })
                         }
                         placeholder="https://github.com/rohan-mia/...-client"
-                        className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs text-white placeholder:text-neutral-600 font-mono"
+                        className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-mono"
                       />
                     </div>
                   )}
 
-                  {/* Server Repo Input */}
                   {showServerRepoInput && (
-                    <div className="space-y-1 relative animate-in fade-in">
+                    <div className="space-y-1.5 animate-in fade-in">
                       <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-mono text-neutral-500 block">
+                        <label className="text-xs font-mono text-neutral-400 block">
                           Server / Backend Repo URL
                         </label>
                         <button
@@ -1526,7 +2124,7 @@ export default function AdminProjectsManager({
                               server_url: "",
                             });
                           }}
-                          className="text-[10px] text-neutral-500 hover:text-rose-400"
+                          className="text-xs font-mono text-neutral-400 hover:text-rose-400 cursor-pointer"
                         >
                           Remove
                         </button>
@@ -1541,51 +2139,62 @@ export default function AdminProjectsManager({
                           })
                         }
                         placeholder="https://github.com/rohan-mia/...-server"
-                        className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs text-white placeholder:text-neutral-600 font-mono"
+                        className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-mono"
                       />
                     </div>
                   )}
                 </div>
 
-                {/* Tech Stack */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                    Tech Stack
+                {/* Core Tech Stack */}
+                <div className="space-y-2">
+                  <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                    Core Tech Stack *
                   </label>
-                  <div className="flex flex-wrap gap-2 mb-2 p-2 rounded-xl bg-black/40 border border-white/[0.08] min-h-[42px] items-center">
+                  <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-black/40 border border-white/[0.1] min-h-[52px] items-center">
                     {(() => {
                       const stack = Array.isArray(editingProject.tech_stack)
                         ? editingProject.tech_stack
                         : [];
                       if (stack.length === 0) {
                         return (
-                          <span className="text-xs text-neutral-600 font-mono italic">
+                          <span className="text-xs text-neutral-500 font-mono italic">
                             No technologies added yet. Type below to pick.
                           </span>
                         );
                       }
-                      return stack.map((tech, idx) => (
-                        <div
-                          key={idx}
-                          className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08]"
-                        >
-                          <TechBadge name={tech} size="sm" />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const updated = stack.filter((_, i) => i !== idx);
-                              setEditingProject({
-                                ...editingProject,
-                                tech_stack: updated,
-                              });
-                            }}
-                            className="text-neutral-400 hover:text-rose-400 p-0.5 cursor-pointer transition-colors"
-                            title={`Remove ${tech}`}
+                      return stack.map((tech, idx) => {
+                        const meta =
+                          initialTechIconMap[tech.toLowerCase().trim()];
+                        return (
+                          <div
+                            key={idx}
+                            className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/[0.1]"
                           >
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ));
+                            <TechBadge
+                              name={tech}
+                              iconSlug={meta?.iconSlug}
+                              brandColor={meta?.brandColor}
+                              size="sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = stack.filter(
+                                  (_, i) => i !== idx,
+                                );
+                                setEditingProject({
+                                  ...editingProject,
+                                  tech_stack: updated,
+                                });
+                              }}
+                              className="text-neutral-400 hover:text-rose-400 p-0.5 cursor-pointer transition-colors"
+                              title={`Remove ${tech}`}
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        );
+                      });
                     })()}
                   </div>
                   <TechAutocompleteInput
@@ -1602,497 +2211,390 @@ export default function AdminProjectsManager({
                         });
                       }
                     }}
-                    placeholder="Type tech name (e.g. Next.js, PostgreSQL, Docker)..."
+                    placeholder="Type tech name (e.g. Next.js, PostgreSQL, Socket.io)..."
                   />
-                </div>
-
-                {/* Next Step Button */}
-                <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setEditingProject(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-mono text-neutral-400 hover:text-white cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setProjectModalStep(2)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-semibold text-xs tracking-tight transition-all cursor-pointer"
-                  >
-                    <span>Next: Case Study Details</span>
-                    <ArrowRight size={14} />
-                  </button>
                 </div>
               </div>
             )}
 
-            {/* ================= STEP 2: MANDATORY CASE STUDY DETAILS ================= */}
+            {/* ================= STEP 2: STORY (ROLE, AUDIENCE, OVERVIEW, WHY, PROBLEM) ================= */}
             {projectModalStep === 2 && (
-              <div className="space-y-4 animate-in fade-in duration-150">
-                <details
-                  open
-                  className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4"
-                >
-                  <summary className="cursor-pointer text-sm font-semibold text-white">
-                    Case Study Story
-                  </summary>
-                  <div className="space-y-4 pt-4">
-                    <label className="block space-y-1 text-[11px] font-mono uppercase tracking-wider text-neutral-400">
-                      <span>Role</span>
-                      <input
-                        type="text"
-                        value={editingProject.role || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            role: e.target.value,
-                          })
-                        }
-                        placeholder="e.g. Full Stack Engineer"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-sm text-white font-mono normal-case placeholder:text-neutral-600"
-                      />
+              <div className="space-y-5 animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                      Your Role *
                     </label>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                        Why I Built This
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={editingProject.why_i_built_this || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            why_i_built_this: e.target.value,
-                          })
-                        }
-                        placeholder="Explain the motivation behind building this project."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-sm text-white font-mono resize-y min-h-32 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                        Case Study Overview * (High-level summary)
-                      </label>
-                      <textarea
-                        rows={4}
-                        required
-                        value={editingProject.overview || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            overview: e.target.value,
-                          })
-                        }
-                        placeholder="Architectural overview of the system, concurrency goals, and infrastructure setup..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] focus:border-white/30 focus:outline-none text-sm text-white placeholder:text-neutral-600 font-mono resize-y min-h-32 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                        The Problem * (Architectural Challenge)
-                      </label>
-                      <textarea
-                        rows={4}
-                        required
-                        value={editingProject.problem || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            problem: e.target.value,
-                          })
-                        }
-                        placeholder="Describe the bottleneck, race conditions, or business problems the project solves..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] focus:border-white/30 focus:outline-none text-sm text-white placeholder:text-neutral-600 font-mono resize-y min-h-32 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                        The Solution * (Engineering Architecture)
-                      </label>
-                      <textarea
-                        rows={4}
-                        required
-                        value={editingProject.solution || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            solution: e.target.value,
-                          })
-                        }
-                        placeholder="Describe the specific engineering patterns, database locks, or algorithms implemented..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] focus:border-white/30 focus:outline-none text-sm text-white placeholder:text-neutral-600 font-mono resize-y min-h-32 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                      />
-                    </div>
-                  </div>
-                </details>
-
-                <details className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-white">
-                    Key Features
-                  </summary>
-                  <div className="pt-4">
-                    <ProjectRepeater
-                      title="Key Features"
-                      items={editingProject.key_features || []}
-                      maxItems={4}
-                      fields={[
-                        {
-                          key: "title",
-                          label: "Feature Title",
-                          placeholder: "e.g. Atomic booking locks",
-                        },
-                        {
-                          key: "description",
-                          label: "Feature Description",
-                          placeholder:
-                            "Describe what this feature does and why it matters.",
-                          multiline: true,
-                        },
-                      ]}
-                      onChange={(key_features) =>
-                        setEditingProject({ ...editingProject, key_features })
-                      }
-                    />
-                  </div>
-                </details>
-
-                <details className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-white">
-                    Production Metrics &amp; System Layers
-                  </summary>
-                  <div className="space-y-5 pt-4">
-                    <ProjectRepeater
-                      title="Production Metrics"
-                      items={editingProject.metrics || []}
-                      fields={[
-                        {
-                          key: "label",
-                          label: "Metric Label",
-                          placeholder: "e.g. Uptime",
-                        },
-                        {
-                          key: "value",
-                          label: "Metric Value",
-                          placeholder: "e.g. 99.9%",
-                        },
-                        {
-                          key: "description",
-                          label: "Metric Description",
-                          placeholder: "Context for this result.",
-                          multiline: true,
-                        },
-                      ]}
-                      onChange={(metrics) =>
-                        setEditingProject({ ...editingProject, metrics })
-                      }
-                    />
-
-                    <ProjectRepeater
-                      title="System Breakdown Layers"
-                      items={editingProject.system_breakdown || []}
-                      fields={[
-                        {
-                          key: "layer",
-                          label: "Layer Name",
-                          placeholder: "e.g. API layer",
-                        },
-                        {
-                          key: "description",
-                          label: "Layer Description",
-                          placeholder: "Explain this layer's responsibility.",
-                          multiline: true,
-                        },
-                        {
-                          key: "technologies",
-                          label: "Technologies (comma-separated)",
-                          placeholder: "e.g. Node.js, PostgreSQL",
-                          commaSeparated: true,
-                        },
-                      ]}
-                      onChange={(system_breakdown) =>
-                        setEditingProject({
-                          ...editingProject,
-                          system_breakdown,
-                        })
-                      }
-                    />
-                  </div>
-                </details>
-
-                <details className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-white">
-                    Technical Decisions &amp; Code Examples
-                  </summary>
-                  <div className="space-y-5 pt-4">
-                    <ProjectRepeater
-                      title="Key Decisions"
-                      items={editingProject.technical_decisions || []}
-                      fields={[
-                        {
-                          key: "decision",
-                          label: "Decision",
-                          placeholder: "e.g. Use a database lock",
-                        },
-                        {
-                          key: "rationale",
-                          label: "Rationale",
-                          placeholder: "Why this approach was chosen.",
-                          multiline: true,
-                        },
-                        {
-                          key: "tradeoff",
-                          label: "Tradeoff",
-                          placeholder: "What was gained or sacrificed.",
-                          multiline: true,
-                        },
-                      ]}
-                      onChange={(technical_decisions) =>
-                        setEditingProject({
-                          ...editingProject,
-                          technical_decisions,
-                        })
-                      }
-                    />
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                        Architecture Directory Tree
-                      </label>
-                      <textarea
-                        rows={6}
-                        value={editingProject.directory_tree || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            directory_tree: e.target.value,
-                          })
-                        }
-                        placeholder="Paste the project directory structure."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-sm text-white font-mono resize-y min-h-40 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                      />
-                    </div>
-
-                    <div className="space-y-2 border-t border-white/[0.06] pt-3">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                        Main Code Snippet
-                      </span>
-                      <input
-                        type="text"
-                        aria-label="Main Code Snippet Title"
-                        placeholder="Snippet title"
-                        value={editingProject.code_snippet?.title || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            code_snippet: {
-                              ...editingProject.code_snippet,
-                              title: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs text-white font-mono"
-                      />
-                      <input
-                        type="text"
-                        aria-label="Main Code Snippet Filename"
-                        placeholder="Filename"
-                        value={editingProject.code_snippet?.filename || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            code_snippet: {
-                              ...editingProject.code_snippet,
-                              filename: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs text-white font-mono"
-                      />
-                      <textarea
-                        rows={8}
-                        aria-label="Main Code Snippet Code"
-                        placeholder="Code shown in the case study"
-                        value={editingProject.code_snippet?.code || ""}
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            code_snippet: {
-                              ...editingProject.code_snippet,
-                              code: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-sm text-white font-mono resize-y min-h-40 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                      />
-                    </div>
-                  </div>
-                </details>
-
-                <details className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-white">
-                    Backend Architecture
-                  </summary>
-                  <div className="space-y-3 pt-4">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                      Backend Architecture
-                    </span>
-                    <textarea
-                      rows={5}
-                      aria-label="Backend Architecture Overview"
-                      placeholder="Describe the backend architecture."
-                      value={
-                        editingProject.backend_architecture?.overview || ""
-                      }
-                      onChange={(e) =>
-                        setEditingProject({
-                          ...editingProject,
-                          backend_architecture: {
-                            ...editingProject.backend_architecture,
-                            overview: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-sm text-white font-mono resize-y min-h-32 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                    />
                     <input
                       type="text"
-                      aria-label="Backend Code Snippet Filename"
-                      placeholder="Backend snippet filename"
-                      value={
-                        editingProject.backend_architecture?.codeSnippet
-                          ?.filename || ""
-                      }
+                      value={editingProject.role || ""}
                       onChange={(e) =>
                         setEditingProject({
                           ...editingProject,
-                          backend_architecture: {
-                            ...editingProject.backend_architecture,
-                            codeSnippet: {
-                              ...editingProject.backend_architecture
-                                ?.codeSnippet,
-                              filename: e.target.value,
-                            },
-                          },
+                          role: e.target.value,
                         })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs text-white font-mono"
-                    />
-                    <textarea
-                      rows={8}
-                      aria-label="Backend Code Snippet Code"
-                      placeholder="Backend code shown in the case study"
-                      value={
-                        editingProject.backend_architecture?.codeSnippet
-                          ?.code || ""
-                      }
-                      onChange={(e) =>
-                        setEditingProject({
-                          ...editingProject,
-                          backend_architecture: {
-                            ...editingProject.backend_architecture,
-                            codeSnippet: {
-                              ...editingProject.backend_architecture
-                                ?.codeSnippet,
-                              code: e.target.value,
-                            },
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-sm text-white font-mono resize-y min-h-40 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                      placeholder="e.g. Solo Full-Stack Engineer"
+                      className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans"
                     />
                   </div>
-                </details>
 
-                <details className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-white">
-                    Challenges &amp; Lessons
-                  </summary>
-                  <div className="space-y-5 pt-4">
-                    <ProjectRepeater
-                      title="Challenges"
-                      items={editingProject.challenges || []}
-                      fields={[
-                        {
-                          key: "title",
-                          label: "Challenge Title",
-                          placeholder: "Name the challenge.",
-                        },
-                        {
-                          key: "description",
-                          label: "Symptom",
-                          placeholder: "What problem or symptom appeared?",
-                        },
-                        {
-                          key: "resolution",
-                          label: "Engineered Fix",
-                          placeholder: "How was it addressed?",
-                          multiline: true,
-                        },
-                        {
-                          key: "impact",
-                          label: "Impact",
-                          placeholder: "What changed after the fix?",
-                          multiline: true,
-                        },
-                      ]}
-                      onChange={(challenges) =>
-                        setEditingProject({ ...editingProject, challenges })
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                      Built For (Target Audience) *
+                    </label>
+                    <input
+                      type="text"
+                      value={editingProject.target_audience || ""}
+                      onChange={(e) =>
+                        setEditingProject({
+                          ...editingProject,
+                          target_audience: e.target.value,
+                        })
                       }
+                      placeholder="e.g. Engineering teams, product managers"
+                      className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans"
                     />
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block font-medium">
-                        What I Learned (one takeaway per line)
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={(editingProject.what_i_learned || []).join("\n")}
-                        placeholder="Add one takeaway on each line."
-                        onChange={(e) =>
-                          setEditingProject({
-                            ...editingProject,
-                            what_i_learned: e.target.value
-                              .split("\n")
-                              .filter((lesson) => lesson.trim()),
-                          })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-sm text-white font-mono resize-y min-h-32 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                      />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                    Overview * (What the project does)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={editingProject.overview || ""}
+                    onChange={(e) =>
+                      setEditingProject({
+                        ...editingProject,
+                        overview: e.target.value,
+                      })
+                    }
+                    placeholder="Clear summary of what this platform does and how it helps users..."
+                    className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans leading-relaxed resize-y min-h-[116px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                    Why I Built This * (Motivation &amp; Context)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={editingProject.why_i_built_this || ""}
+                    onChange={(e) =>
+                      setEditingProject({
+                        ...editingProject,
+                        why_i_built_this: e.target.value,
+                      })
+                    }
+                    placeholder="Explain why you built this project and what gap it fills..."
+                    className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans leading-relaxed resize-y min-h-[116px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                    The Core Problem * (Pain Point / Bottleneck)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={editingProject.problem || ""}
+                    onChange={(e) =>
+                      setEditingProject({
+                        ...editingProject,
+                        problem: e.target.value,
+                      })
+                    }
+                    placeholder="Describe the core technical or workflow problem this project solves..."
+                    className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans leading-relaxed resize-y min-h-[116px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* ================= STEP 3: KEY FEATURES ================= */}
+            {projectModalStep === 3 && (
+              <div className="space-y-5 animate-in fade-in duration-150">
+                <ProjectRepeater
+                  title="Key Features"
+                  itemLabel="Feature"
+                  items={editingProject.key_features || []}
+                  maxItems={8}
+                  fields={[
+                    {
+                      key: "title",
+                      label: "Feature Title *",
+                      placeholder: "e.g. Atomic Slot Locking",
+                    },
+                    {
+                      key: "description",
+                      label: "Feature Description *",
+                      placeholder:
+                        "Describe what this feature does and why it matters for users.",
+                      multiline: true,
+                    },
+                  ]}
+                  onChange={(key_features) =>
+                    setEditingProject({ ...editingProject, key_features })
+                  }
+                />
+              </div>
+            )}
+
+            {/* ================= STEP 4: ARCHITECTURE (SOLUTION, LAYERS, DECISIONS) ================= */}
+            {projectModalStep === 4 && (
+              <div className="space-y-6 animate-in fade-in duration-150">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase tracking-wider text-neutral-300 block font-medium">
+                    The Solution * (How It Works)
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={editingProject.solution || ""}
+                    onChange={(e) =>
+                      setEditingProject({
+                        ...editingProject,
+                        solution: e.target.value,
+                      })
+                    }
+                    placeholder="Explain how the architecture and workflows solve the problem end-to-end..."
+                    className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans leading-relaxed resize-y min-h-[132px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                  />
+                </div>
+
+                <ProjectRepeater
+                  title="System Layers"
+                  itemLabel="Layer"
+                  items={editingProject.system_breakdown || []}
+                  techIconMap={initialTechIconMap}
+                  fields={[
+                    {
+                      key: "layer",
+                      label: "Layer Name *",
+                      placeholder:
+                        "e.g. Frontend Interface, API & Realtime, Data Layer",
+                    },
+                    {
+                      key: "description",
+                      label: "Layer Responsibility *",
+                      placeholder: "Explain what this layer handles.",
+                      multiline: true,
+                    },
+                    {
+                      key: "technologies",
+                      label: "Technologies *",
+                      placeholder:
+                        "Type tech name (e.g. Next.js, Node.js, PostgreSQL, Socket.io)...",
+                      techPicker: true,
+                    },
+                  ]}
+                  onChange={(system_breakdown) =>
+                    setEditingProject({
+                      ...editingProject,
+                      system_breakdown,
+                    })
+                  }
+                />
+
+                <ProjectRepeater
+                  title="Key Technical Decisions"
+                  itemLabel="Decision"
+                  items={editingProject.technical_decisions || []}
+                  fields={[
+                    {
+                      key: "decision",
+                      label: "Decision *",
+                      placeholder:
+                        "e.g. Separate PostgreSQL & MongoDB by domain",
+                    },
+                    {
+                      key: "rationale",
+                      label: "Why (Rationale) *",
+                      placeholder: "Why this approach was chosen.",
+                      multiline: true,
+                    },
+                    {
+                      key: "tradeoff",
+                      label: "Tradeoff *",
+                      placeholder: "What was gained or sacrificed.",
+                      multiline: true,
+                    },
+                  ]}
+                  onChange={(technical_decisions) =>
+                    setEditingProject({
+                      ...editingProject,
+                      technical_decisions,
+                    })
+                  }
+                />
+              </div>
+            )}
+
+            {/* ================= STEP 5: CHALLENGES & FIXES ================= */}
+            {projectModalStep === 5 && (
+              <div className="space-y-5 animate-in fade-in duration-150">
+                <ProjectRepeater
+                  title="Challenges & Fixes"
+                  itemLabel="Challenge"
+                  items={editingProject.challenges || []}
+                  fields={[
+                    {
+                      key: "title",
+                      label: "Challenge Title *",
+                      placeholder: "e.g. Simultaneous Checkout Race Condition",
+                    },
+                    {
+                      key: "description",
+                      label: "Problem *",
+                      placeholder: "What went wrong or risked breaking?",
+                      multiline: true,
+                    },
+                    {
+                      key: "resolution",
+                      label: "Fix *",
+                      placeholder: "How did you engineer the fix?",
+                      multiline: true,
+                    },
+                    {
+                      key: "impact",
+                      label: "Outcome *",
+                      placeholder: "What improved after the fix?",
+                      multiline: true,
+                    },
+                  ]}
+                  onChange={(challenges) =>
+                    setEditingProject({ ...editingProject, challenges })
+                  }
+                />
+              </div>
+            )}
+
+            {/* ================= STEP 6: WHAT I LEARNED & OPTIONAL METRICS ================= */}
+            {projectModalStep === 6 && (
+              <div className="space-y-7 animate-in fade-in duration-150">
+                {/* Primary: Structured What I Learned Takeaways */}
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-xs font-mono uppercase tracking-wider text-neutral-200 font-semibold block">
+                        What I Learned *
+                      </span>
+                      <span className="text-[11px] font-sans text-neutral-500">
+                        Key engineering takeaways, reflections, or what you would improve next.
+                      </span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingProject({
+                          ...editingProject,
+                          what_i_learned: [
+                            ...(editingProject.what_i_learned || []),
+                            "",
+                          ],
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-mono text-white transition-colors cursor-pointer shrink-0"
+                    >
+                      <Plus size={13} /> Add Takeaway
+                    </button>
                   </div>
-                </details>
 
-                {/* Back and Save Buttons */}
-                <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setProjectModalStep(1)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-mono text-neutral-400 hover:text-white cursor-pointer"
-                  >
-                    <ArrowLeft size={13} />
-                    <span>Back to General Info</span>
-                  </button>
+                  <div className="space-y-3">
+                    {(editingProject.what_i_learned &&
+                    editingProject.what_i_learned.length > 0
+                      ? editingProject.what_i_learned
+                      : [""]
+                    ).map((lesson, idx, arr) => (
+                      <div
+                        key={idx}
+                        className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.09] space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border"
+                              style={{
+                                color: currentTheme.primary,
+                                borderColor: `${currentTheme.primary}35`,
+                                backgroundColor: `${currentTheme.primary}12`,
+                              }}
+                            >
+                              {String(idx + 1).padStart(2, "0")}
+                            </span>
+                            <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400">
+                              Takeaway
+                            </span>
+                          </div>
+                          {arr.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = arr.filter(
+                                  (_, itemIdx) => itemIdx !== idx,
+                                );
+                                setEditingProject({
+                                  ...editingProject,
+                                  what_i_learned: updated,
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono text-neutral-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                            >
+                              <X size={12} /> Remove
+                            </button>
+                          )}
+                        </div>
+                        <textarea
+                          rows={3}
+                          value={lesson}
+                          placeholder="e.g. Moving state-critical validation into database transactions eliminated race conditions better than client-side checks."
+                          onChange={(e) => {
+                            const updated = [...arr];
+                            updated[idx] = e.target.value;
+                            setEditingProject({
+                              ...editingProject,
+                              what_i_learned: updated,
+                            });
+                          }}
+                          className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-white/35 focus:outline-none text-sm text-white placeholder:text-neutral-500 font-sans leading-relaxed resize-y min-h-[88px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
-                  <button
-                    type="submit"
-                    disabled={isPending}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-semibold text-xs tracking-tight transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    {isPending ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Check size={14} />
-                    )}
-                    <span>
-                      {editingProject.id
-                        ? "Save Changes"
-                        : "Save Project to Database"}
-                    </span>
-                  </button>
+                {/* Secondary: Optional Production Metrics */}
+                <div className="pt-5 border-t border-white/[0.08] space-y-2">
+                  <p className="text-xs text-neutral-500 font-sans">
+                    Optional — only add metrics if this project has real, verifiable numbers. Leave empty to hide the metrics bar on the project page.
+                  </p>
+                  <ProjectRepeater
+                    title="Production Metrics (Optional)"
+                    itemLabel="Metric"
+                    items={editingProject.metrics || []}
+                    fields={[
+                      {
+                        key: "label",
+                        label: "Metric Label",
+                        placeholder: "e.g. Booking Conflicts",
+                      },
+                      {
+                        key: "value",
+                        label: "Metric Value",
+                        placeholder: "e.g. 0%",
+                      },
+                      {
+                        key: "description",
+                        label: "Short Context",
+                        placeholder: "Brief explanation of this outcome.",
+                      },
+                    ]}
+                    onChange={(metrics) =>
+                      setEditingProject({ ...editingProject, metrics })
+                    }
+                  />
                 </div>
               </div>
             )}
@@ -2822,12 +3324,12 @@ function AdminStudioProjectCard({
         className="group/card relative block aspect-[16/11] sm:aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-[26px] sm:rounded-[30px] p-1.5 sm:p-2 bg-white/[0.04] border border-white/[0.08] hover:border-white/20 transition-all duration-300 ease-in-out hover:-translate-y-2 shadow-2xl"
       >
         <div className="relative flex size-full flex-col justify-between overflow-hidden rounded-[20px] sm:rounded-[24px] bg-black">
-          {/* Full-Bleed Radiant Gradient Canvas */}
+          {/* Full-Bleed Radiant Gradient Canvas (strictly tied to project position) */}
           <div
             aria-hidden="true"
             className="absolute inset-0 z-0 transition-all duration-500 ease-in-out group-hover/card:scale-105 group-hover/card:brightness-110"
             style={{
-              background: project.gradient,
+              background: getProjectPalette(Math.max(originalIndex, 0)).value,
             }}
           />
 
