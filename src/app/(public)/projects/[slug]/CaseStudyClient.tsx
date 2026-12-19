@@ -5,61 +5,104 @@ import Link from "next/link";
 import Image from "next/image";
 import { cloudinaryImageLoader } from "@/lib/cloudinaryLoader";
 import {
-  ArrowLeft,
-  ArrowRight,
-  ExternalLink,
   Check,
   Copy,
   ArrowUpRight,
-  Terminal,
-  Layers,
-  ChevronRight,
-  RotateCw,
+  Maximize2,
   X,
+  Globe,
+  Briefcase,
+  Users,
+  Layout,
+  Server,
+  Database,
+  Cloud,
 } from "lucide-react";
 import { FaGithub } from "react-icons/fa6";
 import { useThemeAccent } from "@/components/theme/ThemeProvider";
-import { CaseStudy } from "@/data/projects";
-import TechBadge from "@/components/ui/TechBadge";
-import CodeBlock from "@/components/ui/CodeBlock";
+import type { CaseStudy } from "@/data/projects";
+import {
+  getIconForTech,
+  resolveReadableIconColor,
+} from "@/components/ui/TechBadge";
 
 interface CaseStudyClientProps {
   project: CaseStudy;
   prevProject: CaseStudy | null;
   nextProject: CaseStudy | null;
+  techIconMap?: Record<string, { iconSlug?: string; brandColor?: string }>;
+}
+
+function getLayerIcon(layerName: string) {
+  const lower = (layerName || "").toLowerCase();
+  if (
+    lower.includes("front") ||
+    lower.includes("client") ||
+    lower.includes("ui") ||
+    lower.includes("present") ||
+    lower.includes("product")
+  ) {
+    return Layout;
+  }
+  if (
+    lower.includes("data") ||
+    lower.includes("db") ||
+    lower.includes("persist") ||
+    lower.includes("storage")
+  ) {
+    return Database;
+  }
+  if (
+    lower.includes("infra") ||
+    lower.includes("cloud") ||
+    lower.includes("deploy") ||
+    lower.includes("edge") ||
+    lower.includes("cdn") ||
+    lower.includes("devops")
+  ) {
+    return Cloud;
+  }
+  return Server;
 }
 
 export default function CaseStudyClient({
   project,
-  prevProject,
   nextProject,
+  techIconMap = {},
 }: CaseStudyClientProps) {
   const { currentTheme } = useThemeAccent();
+  const resolveTechIcon = (techName: string) => {
+    const dbMeta = techIconMap[techName.toLowerCase().trim()];
+    const iconData = getIconForTech(techName, dbMeta?.iconSlug);
+    return {
+      Icon: iconData.icon,
+      color: resolveReadableIconColor(dbMeta?.brandColor, iconData.color),
+    };
+  };
   const [copied, setCopied] = useState(false);
-
-  // GitHub Multi-Repo Modal State
-  const [githubModalOpen, setGithubModalOpen] = useState(false);
   const [nextBtnHovered, setNextBtnHovered] = useState(false);
+  const [zoomedSrc, setZoomedSrc] = useState<string | null>(null);
 
-  // Dual Image Interactive Showcase State
+  // Angled dual-image auto-switch & drag/swipe state
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState<number>(0);
   const dragStartX = useRef<number | null>(null);
 
-  const images = [
-    project.previewImage,
-    project.hoverImage || project.previewImage,
-  ];
-
-  const cardAccent = project.accentColor || currentTheme.primary;
-  const displayUrl = project.liveUrl
+  // Reacts live to the site ColorSwitcher so background & accents shift together
+  const accent = currentTheme.primary;
+  const hasSecondaryImage = Boolean(
+    project.hoverImage && project.hoverImage !== project.previewImage,
+  );
+  const displayLiveHost = project.liveUrl
     ?.replace(/^https?:\/\//, "")
     .replace(/\/$/, "");
 
-  const hasBothRepos = Boolean(
-    (project.clientUrl || project.githubUrl) && project.serverUrl,
+  const clientRepo = project.clientUrl || project.githubUrl || "";
+  const serverRepo = project.serverUrl || "";
+  const hasSeparateRepos = Boolean(
+    clientRepo && serverRepo && clientRepo !== serverRepo,
   );
 
   const copyUrl = () => {
@@ -70,30 +113,28 @@ export default function CaseStudyClient({
     }
   };
 
-  // Close modal on Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setGithubModalOpen(false);
+        setZoomedSrc(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Auto-switch between image 1 and image 2 every 2.6 seconds (pauses on hover or dragging)
   useEffect(() => {
-    if (!project.hoverImage || isPaused || isDragging) return;
+    if (!hasSecondaryImage || isPaused || isDragging || zoomedSrc) return;
 
     const interval = setInterval(() => {
       setActiveImageIndex((prev) => (prev === 0 ? 1 : 0));
-    }, 2600);
+    }, 2800);
 
     return () => clearInterval(interval);
-  }, [project.hoverImage, isPaused, isDragging]);
+  }, [hasSecondaryImage, isPaused, isDragging, zoomedSrc]);
 
-  // Touch and drag swipe handlers
   const handleDragStart = (e: React.MouseEvent | React.TouchEvent) => {
+    if (!hasSecondaryImage) return;
     const clientX =
       "touches" in e ? e.touches[0].clientX : (e as React.MouseEvent).clientX;
     dragStartX.current = clientX;
@@ -106,7 +147,7 @@ export default function CaseStudyClient({
     const clientX =
       "touches" in e ? e.touches[0].clientX : (e as React.MouseEvent).clientX;
     const diff = clientX - dragStartX.current;
-    setDragOffset(Math.max(-120, Math.min(120, diff)));
+    setDragOffset(Math.max(-130, Math.min(130, diff)));
   };
 
   const handleDragEnd = () => {
@@ -119,30 +160,185 @@ export default function CaseStudyClient({
     dragStartX.current = null;
   };
 
-  const codeSnippetToDisplay = project.codeSnippet;
+  const validFeatures = (project.keyFeatures || []).filter(
+    (f) => f?.title?.trim() || f?.description?.trim(),
+  );
+  const validChallenges = (project.challenges || []).filter(
+    (c) =>
+      c?.title?.trim() ||
+      c?.description?.trim() ||
+      c?.resolution?.trim(),
+  );
+  const hasWhySection = Boolean(
+    project.whyIBuiltThis?.trim() ||
+      project.overview?.trim() ||
+      project.problem?.trim(),
+  );
+  const hasFeaturesSection = validFeatures.length > 0;
+  const hasHowItWorksSection = Boolean(
+    project.solution?.trim() ||
+      (project.systemBreakdown || []).length > 0 ||
+      (project.technicalDecisions || []).length > 0,
+  );
+  const hasChallengesSection = validChallenges.length > 0;
+  const hasOutcomesSection = Boolean(
+    (project.metrics || []).length > 0 ||
+      (project.whatILearned || []).length > 0,
+  );
+
+  let sectionCounter = 0;
+  const nextSectionNum = () => String(++sectionCounter).padStart(2, "0");
+
+  const whyNum = hasWhySection ? nextSectionNum() : "";
+  const featuresNum = hasFeaturesSection ? nextSectionNum() : "";
+  const howNum = hasHowItWorksSection ? nextSectionNum() : "";
+  const challengesNum = hasChallengesSection ? nextSectionNum() : "";
+  const outcomesNum = hasOutcomesSection ? nextSectionNum() : "";
+
+  const activeImageSrc =
+    activeImageIndex === 1 && project.hoverImage
+      ? project.hoverImage
+      : project.previewImage;
 
   return (
-    <article className="pt-28 md:pt-36 pb-16 min-h-screen relative overflow-x-clip">
-      {/* Subtle Horizon Ambient Glow */}
-      <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
+    <article
+      className="pt-28 md:pt-36 pb-16 min-h-screen relative overflow-x-clip"
+      style={{ backgroundColor: "#05070c" }}
+    >
+      {/* ================================================================ */}
+      {/* THEME-REACTIVE CINEMATIC STUDIO BACKGROUND                       */}
+      {/* Shifts smoothly across all layers when the site color changes    */}
+      {/* ================================================================ */}
+      <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+        {/* Layer 1: Deep Space Ink Base + Theme Vignette */}
         <div
-          className="absolute top-0 left-1/2 -translate-x-1/2 w-4/5 max-w-6xl h-px opacity-30"
+          aria-hidden="true"
+          className="absolute inset-0 transition-all duration-1000 ease-out"
           style={{
-            background: `linear-gradient(90deg, transparent, ${cardAccent}, transparent)`,
+            background: `radial-gradient(ellipse 130% 75% at 50% -8%, ${accent}24 0%, ${accent}0c 40%, transparent 72%), radial-gradient(ellipse 90% 60% at 85% 105%, ${accent}16 0%, ${accent}07 46%, transparent 70%)`,
+          }}
+        />
+
+        {/* Layer 2: Soft Top-to-Bottom Theme Ribbon Wash */}
+        <div
+          aria-hidden="true"
+          className="absolute top-0 inset-x-0 h-[520px] transition-all duration-1000 ease-out"
+          style={{
+            background: `linear-gradient(180deg, ${accent}1f 0%, ${accent}0a 42%, transparent 100%)`,
+          }}
+        />
+
+        {/* Layer 3: Asymmetric Organic Atmospheric Pools (Full-Scroll Depth) */}
+        <div
+          aria-hidden="true"
+          className="absolute transition-all duration-1000 ease-out"
+          style={{
+            top: "-6%",
+            right: "2%",
+            width: "52vw",
+            height: "52vw",
+            maxWidth: "680px",
+            maxHeight: "680px",
+            background: `radial-gradient(ellipse at 45% 40%, ${accent}28 0%, ${accent}0d 45%, transparent 74%)`,
+            filter: "blur(78px)",
+            transform: "rotate(-14deg)",
+            borderRadius: "58% 42% 52% 48% / 44% 56% 44% 56%",
           }}
         />
         <div
-          className="absolute -top-40 left-1/2 -translate-x-1/2 w-[850px] h-[380px] opacity-15 blur-[150px]"
+          aria-hidden="true"
+          className="absolute transition-all duration-1000 ease-out"
           style={{
-            background: `radial-gradient(50% 50% at 50% 25%, ${cardAccent} 0%, transparent 80%)`,
+            top: "30%",
+            left: "-8%",
+            width: "44vw",
+            height: "44vw",
+            maxWidth: "560px",
+            maxHeight: "560px",
+            background: `radial-gradient(ellipse at 50% 50%, ${accent}1c 0%, ${accent}08 48%, transparent 74%)`,
+            filter: "blur(90px)",
+            borderRadius: "46% 54% 42% 58% / 54% 42% 58% 46%",
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#08090a]" />
+        <div
+          aria-hidden="true"
+          className="absolute transition-all duration-1000 ease-out"
+          style={{
+            bottom: "8%",
+            right: "-6%",
+            width: "40vw",
+            height: "40vw",
+            maxWidth: "520px",
+            maxHeight: "520px",
+            background: `radial-gradient(ellipse at 50% 50%, ${accent}1d 0%, ${accent}09 52%, transparent 76%)`,
+            filter: "blur(92px)",
+            borderRadius: "54% 46% 58% 42% / 42% 58% 46% 54%",
+          }}
+        />
+
+        {/* Layer 4: Subtle Engineering Crosshair Micro-Pattern (Vignette Masked) */}
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full opacity-[0.22]"
+          style={{
+            maskImage:
+              "radial-gradient(ellipse 85% 65% at 50% 22%, rgba(0,0,0,0.9) 15%, rgba(0,0,0,0.35) 55%, transparent 88%)",
+            WebkitMaskImage:
+              "radial-gradient(ellipse 85% 65% at 50% 22%, rgba(0,0,0,0.9) 15%, rgba(0,0,0,0.35) 55%, transparent 88%)",
+          }}
+        >
+          <defs>
+            <pattern
+              id="case-study-crosshairs"
+              width="52"
+              height="52"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d="M26 23v6M23 26h6"
+                stroke="rgba(255,255,255,0.45)"
+                strokeWidth="0.9"
+                strokeLinecap="round"
+              />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#case-study-crosshairs)" />
+        </svg>
+
+        {/* Layer 5: Desaturated Cinematic Film Grain */}
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full opacity-[0.036]"
+          style={{ mixBlendMode: "screen" }}
+        >
+          <filter id="case-study-grain">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.72"
+              numOctaves="4"
+              stitchTiles="stitch"
+            />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#case-study-grain)" />
+        </svg>
+
+        {/* Layer 6: Crisp Top Horizon Shimmer */}
+        <div
+          aria-hidden="true"
+          className="absolute top-0 left-1/2 -translate-x-1/2 w-[82%] max-w-5xl h-px opacity-65 transition-all duration-1000 ease-out"
+          style={{
+            background: `linear-gradient(90deg, transparent 0%, ${accent} 50%, transparent 100%)`,
+          }}
+        />
       </div>
 
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 relative z-10 space-y-16">
-        {/* 1. Header & Breadcrumbs */}
-        <header className="space-y-6">
+      <div className="container mx-auto max-w-5xl px-4 sm:px-6 relative z-10 space-y-14 sm:space-y-16">
+        {/* ============================================================== */}
+        {/* PART 1: BREADCRUMB + COPY LINK + TITLE + DESCRIPTION + ACTIONS */}
+        {/* ============================================================== */}
+        <header className="space-y-7">
+          {/* Top Row: Breadcrumb (Left) + Copy Link (Right) */}
           <div className="flex items-center justify-between gap-4">
             <nav
               aria-label="Breadcrumb"
@@ -156,195 +352,204 @@ export default function CaseStudyClient({
                 href="/projects"
                 className="hover:text-white transition-colors"
               >
-                Work
+                Projects
               </Link>
               <span className="text-neutral-600">/</span>
-              <span className="text-neutral-200 font-semibold">
+              <span className="text-neutral-200 font-medium">
                 {project.title}
               </span>
             </nav>
 
             <button
+              type="button"
               onClick={copyUrl}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-mono text-neutral-400 hover:text-white transition-all cursor-pointer flex-shrink-0"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.09] text-xs font-mono text-neutral-300 hover:text-white transition-colors cursor-pointer shrink-0"
             >
               {copied ? (
                 <Check size={12} className="text-emerald-400" />
               ) : (
                 <Copy size={12} />
               )}
-              <span>{copied ? "Copied URL" : "Copy URL"}</span>
+              <span>{copied ? "Copied Link" : "Copy Link"}</span>
             </button>
           </div>
 
-          <div className="space-y-3 pt-2">
-            <h1 className="font-serif text-5xl sm:text-7xl md:text-8xl text-white tracking-normal font-normal leading-tight">
+          {/* Quiet Meta + Sculptural Title + Grounded Tagline */}
+          <div className="space-y-4 pt-1">
+            <div className="flex items-center gap-2.5 font-mono text-xs uppercase tracking-widest text-neutral-400">
+              <span style={{ color: accent }}>{project.category}</span>
+              {project.year && (
+                <>
+                  <span className="text-neutral-600">/</span>
+                  <span>{project.year}</span>
+                </>
+              )}
+            </div>
+
+            <h1 className="font-serif text-5xl sm:text-7xl md:text-8xl text-white tracking-normal font-normal leading-[1.03]">
               {project.title}
             </h1>
-            <p className="text-sm sm:text-base md:text-lg text-neutral-400 max-w-3xl font-light leading-relaxed">
+
+            <p className="text-base sm:text-lg text-neutral-300/90 max-w-3xl font-light leading-relaxed">
               {project.tagline}
             </p>
           </div>
+
+          {/* Organized Action Links Row */}
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            {project.liveUrl && (
+              <a
+                href={project.liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white hover:bg-neutral-200 text-zinc-950 font-semibold text-xs sm:text-sm tracking-tight transition-colors group"
+              >
+                <Globe size={15} style={{ color: accent }} className="shrink-0" />
+                <span>Visit Live</span>
+                {displayLiveHost && (
+                  <span className="hidden sm:inline font-mono text-[11px] font-normal text-zinc-600">
+                    {displayLiveHost}
+                  </span>
+                )}
+                <ArrowUpRight
+                  size={14}
+                  className="shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
+                />
+              </a>
+            )}
+
+            {hasSeparateRepos ? (
+              <>
+                <a
+                  href={clientRepo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.1] hover:border-white/25 text-xs sm:text-sm font-mono text-neutral-200 hover:text-white transition-colors group"
+                >
+                  <FaGithub size={15} className="text-white" />
+                  <span>Client Repo</span>
+                  <ArrowUpRight
+                    size={13}
+                    className="text-neutral-500 group-hover:text-white transition-colors"
+                  />
+                </a>
+                <a
+                  href={serverRepo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.1] hover:border-white/25 text-xs sm:text-sm font-mono text-neutral-200 hover:text-white transition-colors group"
+                >
+                  <FaGithub size={15} className="text-white" />
+                  <span>Server Repo</span>
+                  <ArrowUpRight
+                    size={13}
+                    className="text-neutral-500 group-hover:text-white transition-colors"
+                  />
+                </a>
+              </>
+            ) : (
+              (clientRepo || serverRepo) && (
+                <a
+                  href={clientRepo || serverRepo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.1] hover:border-white/25 text-xs sm:text-sm font-mono text-neutral-200 hover:text-white transition-colors group"
+                >
+                  <FaGithub size={15} className="text-white" />
+                  <span>Source Code</span>
+                  <ArrowUpRight
+                    size={13}
+                    className="text-neutral-500 group-hover:text-white transition-colors"
+                  />
+                </a>
+              )
+            )}
+          </div>
         </header>
 
-        {/* 2. Structured Metadata Grid (Left takes exact needed width, Tech Stack takes remaining space) */}
-        <div className="flex flex-col md:flex-row gap-6 lg:gap-8 rounded-2xl bg-[#0c0e14]/70 border border-white/[0.08] p-6 backdrop-blur-xl">
-          {/* Left Metadata Section: 2 Columns (Col 1: Type, Built, Visit | Col 2: Role, Updated, Source) */}
-          <div className="shrink-0 grid grid-cols-2 gap-x-8 sm:gap-x-12 gap-y-5 border-b md:border-b-0 md:border-r border-white/[0.08] pb-6 md:pb-0 md:pr-8 lg:pr-10">
-            {/* Column 1: Type -> Built -> Visit */}
-            <div className="space-y-5">
-              <div>
-                <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">
-                  Type
-                </span>
-                <span className="font-mono text-xs sm:text-sm text-neutral-200 font-medium">
-                  {project.category}
-                </span>
-              </div>
-
-              <div>
-                <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">
-                  Built
-                </span>
-                <span className="font-mono text-xs sm:text-sm text-neutral-200 font-medium">
-                  {project.year}
-                </span>
-              </div>
-
-              {project.liveUrl && (
-                <div>
-                  <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">
-                    Visit
-                  </span>
-                  <a
-                    href={project.liveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm transition-all group hover:underline whitespace-nowrap"
-                    style={{ color: currentTheme.primary }}
-                  >
-                    <span
-                      className="size-1.5 rounded-full shrink-0 animate-pulse"
-                      style={{ backgroundColor: currentTheme.primary }}
-                    />
-                    <span>{displayUrl}</span>
-                    <ArrowUpRight
-                      size={11}
-                      className="shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
-                    />
-                  </a>
-                </div>
-              )}
-            </div>
-
-            {/* Column 2: Role -> Updated -> Source */}
-            <div className="space-y-5">
-              <div>
-                <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">
+        {/* ============================================================== */}
+        {/* PART 2: OPEN EDITORIAL LEDGER — ROLE, BUILT FOR & CORE STACK   */}
+        {/* ============================================================== */}
+        <section className="border-y border-white/[0.09] divide-y divide-white/[0.08]">
+          {/* Role & Built For */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08]">
+            <div className="py-5 sm:pr-8 flex items-start gap-3">
+              <Briefcase
+                size={16}
+                style={{ color: accent }}
+                className="shrink-0 mt-0.5"
+              />
+              <div className="space-y-1">
+                <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500 block">
                   Role
                 </span>
-                <span className="font-mono text-xs sm:text-sm text-neutral-200 font-medium">
-                  {project.role}
-                </span>
+                <p className="text-sm sm:text-base text-white font-medium">
+                  {project.role || "Full-Stack Engineer"}
+                </p>
               </div>
+            </div>
 
-              <div>
-                <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">
-                  Updated
+            <div className="py-5 sm:pl-8 flex items-start gap-3">
+              <Users
+                size={16}
+                style={{ color: accent }}
+                className="shrink-0 mt-0.5"
+              />
+              <div className="space-y-1">
+                <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500 block">
+                  Built For
                 </span>
-                <span className="font-mono text-xs sm:text-sm text-neutral-200 font-medium">
-                  {project.year}
-                </span>
+                <p className="text-sm sm:text-base text-neutral-200 font-normal">
+                  {project.targetAudience || "End users and production teams"}
+                </p>
               </div>
-
-              {(project.clientUrl ||
-                project.githubUrl ||
-                project.serverUrl) && (
-                <div>
-                  <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">
-                    Source
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (hasBothRepos) {
-                        setGithubModalOpen(true);
-                      } else {
-                        window.open(
-                          project.clientUrl ||
-                            project.githubUrl ||
-                            project.serverUrl,
-                          "_blank",
-                        );
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm transition-all group hover:underline cursor-pointer whitespace-nowrap"
-                    style={{ color: currentTheme.primary }}
-                  >
-                    <FaGithub
-                      size={13}
-                      className="shrink-0"
-                      style={{ color: currentTheme.primary }}
-                    />
-                    <span>GitHub</span>
-                    <ArrowUpRight
-                      size={11}
-                      className="shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
-                    />
-                  </button>
-                </div>
-              )}
             </div>
           </div>
 
-          {/* Right Box: Tech Stack takes all remaining space */}
-          <div className="flex-1 min-w-0 flex flex-col justify-start space-y-3">
-            <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-widest">
-              Tech Stack
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {project.techStack.map((tech) => (
-                <TechBadge key={tech} name={tech} />
-              ))}
-            </div>
-          </div>
-        </div>
+          {/* Bigger, Clean Core Stack (Logo + Name) */}
+          {project.techStack.length > 0 && (
+            <div className="py-6 space-y-3.5">
+              <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500 block">
+                Core Stack
+              </span>
+              <div className="flex flex-wrap gap-2.5">
+                {project.techStack.map((tech) => {
+                  const { Icon: BrandIcon, color: iconColor } =
+                    resolveTechIcon(tech);
 
-        {/* 3. Grand Product Hero Showcase Slab: 3D Tilted Dual-Image Deck (Tactile Drag & Swap) */}
-        <div
+                  return (
+                    <div
+                      key={tech}
+                      className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.08] hover:border-white/20 transition-colors"
+                    >
+                      <BrandIcon
+                        size={19}
+                        style={{ color: iconColor }}
+                        className="shrink-0"
+                      />
+                      <span className="text-xs sm:text-sm font-medium text-neutral-200 tracking-tight">
+                        {tech}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* ============================================================== */}
+        {/* PART 3: FRAMELESS ANGLED DUAL-IMAGE AUTO & DRAG SHOWCASE       */}
+        {/* ============================================================== */}
+        <section
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => {
             setIsPaused(false);
             handleDragEnd();
           }}
-          className="rounded-[28px] sm:rounded-[32px] bg-white/[0.03] border border-white/[0.08] p-3 sm:p-5 overflow-hidden shadow-2xl relative select-none"
+          className="relative py-2 select-none"
         >
-          <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full rounded-[20px] sm:rounded-[24px] overflow-hidden bg-black flex flex-col justify-between">
-            {/* Radiant Ambient Canvas */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 z-0 opacity-90 transition-all duration-700"
-              style={{ background: project.gradient }}
-            />
-            <div className="absolute inset-0 z-1 bg-gradient-to-b from-black/40 via-transparent to-black/85 pointer-events-none" />
-
-            {/* Clean Top Bar: Only Sleek Launch Button if Available (No Cluttering Status Text) */}
-            <div className="z-30 flex items-center justify-end px-5 py-4 sm:px-7 sm:py-5">
-              {project.liveUrl && (
-                <a
-                  href={project.liveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono font-medium text-black bg-white hover:bg-neutral-100 shadow-xl transition-all"
-                >
-                  <span>Launch Live</span>
-                  <ArrowUpRight size={12} />
-                </a>
-              )}
-            </div>
-
-            {/* Tactile Drag Arena with 3D Card Tilting (Matching ProjectCard Hover Aesthetics) */}
+          <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full flex items-center justify-center">
             <div
               onMouseDown={handleDragStart}
               onMouseMove={handleDragMove}
@@ -352,395 +557,514 @@ export default function CaseStudyClient({
               onTouchStart={handleDragStart}
               onTouchMove={handleDragMove}
               onTouchEnd={handleDragEnd}
-              className={`absolute top-12 sm:top-14 right-4 left-4 sm:right-12 sm:left-12 bottom-0 z-20 flex flex-col items-center select-none ${
-                isDragging ? "cursor-grabbing" : "cursor-grab"
+              className={`relative w-full h-full flex items-center justify-center perspective-[1200px] ${
+                hasSecondaryImage
+                  ? isDragging
+                    ? "cursor-grabbing"
+                    : "cursor-grab"
+                  : ""
               }`}
             >
-              <div className="relative w-full h-full flex items-end justify-center perspective-[1200px]">
-                {/* Card 0: Main Thumbnail Image */}
+              {/* Screen 0 */}
+              <div
+                onClick={() => {
+                  if (hasSecondaryImage && activeImageIndex !== 0) {
+                    setActiveImageIndex(0);
+                  }
+                }}
+                className={`absolute w-[92%] sm:w-[88%] h-[92%] rounded-2xl border overflow-hidden bg-[#0a0c12] transition-all duration-500 ease-out ${
+                  activeImageIndex === 0
+                    ? "z-20 rotate-[1.2deg] translate-x-2 sm:translate-x-5 translate-y-0 scale-100 opacity-100 border-white/25 shadow-[0_32px_80px_rgba(0,0,0,0.85)]"
+                    : "z-10 -rotate-[2.8deg] -translate-x-3 sm:-translate-x-7 translate-y-3 scale-[0.95] opacity-60 border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.65)] cursor-pointer hover:opacity-80"
+                }`}
+                style={{
+                  transform: isDragging
+                    ? activeImageIndex === 0
+                      ? `translateX(${20 + dragOffset * 0.45}px) rotate(1.2deg)`
+                      : `translateX(${-28 + dragOffset * 0.45}px) translateY(12px) rotate(-2.8deg) scale(0.95)`
+                    : undefined,
+                }}
+              >
+                <Image
+                  loader={cloudinaryImageLoader}
+                  src={project.previewImage}
+                  alt={project.title}
+                  fill
+                  priority
+                  className="object-cover object-top"
+                  sizes="(max-width: 1024px) 100vw, 1024px"
+                  draggable={false}
+                />
+              </div>
+
+              {/* Screen 1 */}
+              {hasSecondaryImage && project.hoverImage && (
                 <div
-                  className={`absolute bottom-0 w-[92%] sm:w-[88%] h-[92%] rounded-t-xl sm:rounded-t-2xl border-t-2 border-x-2 overflow-hidden bg-black/90 transition-all duration-500 ease-out pointer-events-none ${
-                    activeImageIndex === 0
-                      ? "z-20 rotate-1 sm:rotate-2 translate-x-3 sm:translate-x-6 translate-y-0 scale-100 opacity-100 border-white/50 shadow-[0_30px_70px_rgba(0,0,0,0.85)]"
-                      : "z-10 -rotate-3 sm:-rotate-5 -translate-x-4 sm:-translate-x-8 translate-y-3 sm:translate-y-4 scale-[0.95] opacity-75 border-white/20 shadow-[0_20px_40px_rgba(0,0,0,0.7)]"
+                  onClick={() => {
+                    if (activeImageIndex !== 1) {
+                      setActiveImageIndex(1);
+                    }
+                  }}
+                  className={`absolute w-[92%] sm:w-[88%] h-[92%] rounded-2xl border overflow-hidden bg-[#0a0c12] transition-all duration-500 ease-out ${
+                    activeImageIndex === 1
+                      ? "z-20 rotate-[1.2deg] translate-x-2 sm:translate-x-5 translate-y-0 scale-100 opacity-100 border-white/25 shadow-[0_32px_80px_rgba(0,0,0,0.85)]"
+                      : "z-10 -rotate-[2.8deg] -translate-x-3 sm:-translate-x-7 translate-y-3 scale-[0.95] opacity-60 border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.65)] cursor-pointer hover:opacity-80"
                   }`}
                   style={{
                     transform: isDragging
-                      ? activeImageIndex === 0
-                        ? `translateX(${24 + dragOffset * 0.4}px) rotate(2deg)`
-                        : `translateX(${-32 + dragOffset * 0.4}px) translateY(16px) rotate(-5deg) scale(0.95)`
+                      ? activeImageIndex === 1
+                        ? `translateX(${20 + dragOffset * 0.45}px) rotate(1.2deg)`
+                        : `translateX(${-28 + dragOffset * 0.45}px) translateY(12px) rotate(-2.8deg) scale(0.95)`
                       : undefined,
                   }}
                 >
                   <Image
                     loader={cloudinaryImageLoader}
-                    src={project.previewImage}
-                    alt={project.title}
+                    src={project.hoverImage}
+                    alt={`${project.title} Secondary View`}
                     fill
-                    priority
                     className="object-cover object-top"
                     sizes="(max-width: 1024px) 100vw, 1024px"
                     draggable={false}
                   />
                 </div>
-
-                {/* Card 1: Secondary System View (Visibly tilted underneath / behind initially) */}
-                {project.hoverImage && (
-                  <div
-                    className={`absolute bottom-0 w-[92%] sm:w-[88%] h-[92%] rounded-t-xl sm:rounded-t-2xl border-t-2 border-x-2 overflow-hidden bg-black/95 transition-all duration-500 ease-out pointer-events-none ${
-                      activeImageIndex === 1
-                        ? "z-20 rotate-1 sm:rotate-2 translate-x-3 sm:translate-x-6 translate-y-0 scale-100 opacity-100 border-white/50 shadow-[0_30px_70px_rgba(0,0,0,0.85)]"
-                        : "z-10 -rotate-3 sm:-rotate-5 -translate-x-4 sm:-translate-x-8 translate-y-3 sm:translate-y-4 scale-[0.95] opacity-75 border-white/20 shadow-[0_20px_40px_rgba(0,0,0,0.7)]"
-                    }`}
-                    style={{
-                      transform: isDragging
-                        ? activeImageIndex === 1
-                          ? `translateX(${24 + dragOffset * 0.4}px) rotate(2deg)`
-                          : `translateX(${-32 + dragOffset * 0.4}px) translateY(16px) rotate(-5deg) scale(0.95)`
-                        : undefined,
-                    }}
-                  >
-                    <Image
-                      loader={cloudinaryImageLoader}
-                      src={project.hoverImage}
-                      alt={`${project.title} Secondary View`}
-                      fill
-                      className="object-cover object-top"
-                      sizes="(max-width: 1024px) 100vw, 1024px"
-                      draggable={false}
-                    />
-                  </div>
-                )}
-              </div>
+              )}
             </div>
           </div>
-        </div>
 
-        {/* 4. Production Metrics Bar */}
-        {project.metrics.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {project.metrics.map((metric, idx) => (
-              <div
-                key={idx}
-                className="p-6 rounded-2xl bg-[#0c0e14] border border-white/[0.06] space-y-1"
-              >
-                <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 block">
-                  {metric.label}
-                </span>
-                <div className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-white">
-                  {metric.value}
-                </div>
-                {metric.description && (
-                  <p className="text-xs text-neutral-400/80 leading-relaxed pt-1">
-                    {metric.description}
-                  </p>
-                )}
-              </div>
-            ))}
+          {/* Quiet Minimal Switcher & Expand Row */}
+          <div className="mt-5 flex items-center justify-between gap-4 px-1">
+            <div className="flex items-center gap-2">
+              {hasSecondaryImage && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveImageIndex(0)}
+                    className={`px-3 py-1 rounded-full font-mono text-[11px] border transition-colors cursor-pointer ${
+                      activeImageIndex === 0
+                        ? "text-white bg-white/[0.07]"
+                        : "text-neutral-500 border-transparent hover:text-neutral-200"
+                    }`}
+                    style={
+                      activeImageIndex === 0
+                        ? { borderColor: `${accent}70` }
+                        : undefined
+                    }
+                  >
+                    01 Primary
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveImageIndex(1)}
+                    className={`px-3 py-1 rounded-full font-mono text-[11px] border transition-colors cursor-pointer ${
+                      activeImageIndex === 1
+                        ? "text-white bg-white/[0.07]"
+                        : "text-neutral-500 border-transparent hover:text-neutral-200"
+                    }`}
+                    style={
+                      activeImageIndex === 1
+                        ? { borderColor: `${accent}70` }
+                        : undefined
+                    }
+                  >
+                    02 Secondary
+                  </button>
+                  <span className="hidden sm:inline font-mono text-[11px] text-neutral-600 pl-1">
+                    Drag or click to switch
+                  </span>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setZoomedSrc(activeImageSrc)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.09] font-mono text-[11px] text-neutral-300 hover:text-white transition-colors cursor-pointer"
+            >
+              <Maximize2 size={11} />
+              <span>Expand</span>
+            </button>
           </div>
-        )}
+        </section>
 
         {/* ============================================================== */}
-        {/* ASYMMETRIC 2-COLUMN BLUEPRINT SECTION GRID (Exact Editorial) */}
+        {/* PART 4: CLEAN, GROUNDED EDITORIAL SECTIONS (ZERO CARD-SOUP)    */}
         {/* ============================================================== */}
 
         {/* SECTION 01: Why I Built This */}
-        <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-12 sm:py-16 border-t border-white/[0.08]">
-          <div className="md:col-span-4 lg:col-span-3 md:sticky md:top-28 md:self-start space-y-1.5">
-            <span className="font-mono text-xs text-neutral-400 font-semibold tracking-wider block">
-              01
-            </span>
-            <h2 className="font-serif sm:font-sans font-bold text-2xl sm:text-3xl text-white tracking-tight">
-              Why I Built This
-            </h2>
-          </div>
-
-          <div className="md:col-span-8 lg:col-span-9 space-y-5 md:pl-6 md:border-l border-white/[0.08]">
-            <p className="text-sm sm:text-base text-neutral-300 font-light leading-relaxed">
-              {project.whyIBuiltThis}
-            </p>
-
-            <div className="p-5 rounded-2xl bg-[#0e1017] border border-white/[0.08] space-y-2">
-              <span className="text-xs font-mono uppercase text-rose-400 font-bold block tracking-wider">
-                The Core Bottleneck Faced:
-              </span>
-              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed font-light">
-                {project.problem}
-              </p>
+        {hasWhySection && (
+          <section className="flex flex-col md:flex-row items-stretch py-14 sm:py-16 border-t border-white/[0.08]">
+            <div className="md:w-[250px] lg:w-[270px] shrink-0 md:pr-8 mb-6 md:mb-0">
+              <div className="md:sticky md:top-28 space-y-2">
+                <span
+                  className="font-mono text-xs font-semibold tracking-widest block"
+                  style={{ color: accent }}
+                >
+                  {whyNum}
+                </span>
+                <h2 className="font-serif font-normal text-3xl text-white tracking-tight leading-tight">
+                  Why I Built This
+                </h2>
+              </div>
             </div>
-          </div>
-        </section>
+
+            <div
+              aria-hidden="true"
+              className="hidden md:block w-px bg-white/[0.08] shrink-0 self-stretch"
+            />
+
+            <div className="flex-1 md:pl-10 space-y-6">
+              {project.overview && (
+                <p className="text-sm sm:text-base text-neutral-200 font-light leading-relaxed">
+                  {project.overview}
+                </p>
+              )}
+
+              {project.whyIBuiltThis &&
+                project.whyIBuiltThis !== project.overview && (
+                  <p className="text-sm sm:text-base text-neutral-300 font-light leading-relaxed whitespace-pre-line">
+                    {project.whyIBuiltThis}
+                  </p>
+                )}
+
+              {project.problem && (
+                <div
+                  className="pl-5 py-1 border-l-2 space-y-1.5"
+                  style={{ borderLeftColor: accent }}
+                >
+                  <span
+                    className="font-mono text-[11px] uppercase tracking-widest block"
+                    style={{ color: accent }}
+                  >
+                    The Core Problem
+                  </span>
+                  <p className="text-sm sm:text-base text-neutral-300 leading-relaxed font-light">
+                    {project.problem}
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* SECTION 02: Key Features */}
-        {(project.keyFeatures || []).some(
-          (feature) => feature?.title?.trim() || feature?.description?.trim(),
-        ) && (
-          <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-12 sm:py-16 border-t border-white/[0.08]">
-            <div className="md:col-span-4 lg:col-span-3 md:sticky md:top-28 md:self-start space-y-1.5">
-              <span className="font-mono text-xs text-neutral-400 font-semibold tracking-wider block">
-                02
-              </span>
-              <h2 className="font-serif sm:font-sans font-bold text-2xl sm:text-3xl text-white tracking-tight">
-                Key Features
-              </h2>
-            </div>
-
-            <div className="md:col-span-8 lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 gap-3 md:pl-6 md:border-l border-white/[0.08]">
-              {(project.keyFeatures || [])
-                .filter(
-                  (feature) =>
-                    feature?.title?.trim() || feature?.description?.trim(),
-                )
-                .map((feature, index) => (
-                  <article
-                    key={`${feature.title}-${index}`}
-                    className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1017] p-5 sm:p-6"
-                    style={{ borderTopColor: `${cardAccent}70` }}
-                  >
-                    <span
-                      className="font-mono text-[10px] tracking-widest"
-                      style={{ color: cardAccent }}
-                    >
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    {feature.title && (
-                      <h3 className="mt-3 text-base font-semibold text-white leading-snug">
-                        {feature.title}
-                      </h3>
-                    )}
-                    {feature.description && (
-                      <p className="mt-2 text-sm text-neutral-400 leading-relaxed">
-                        {feature.description}
-                      </p>
-                    )}
-                  </article>
-                ))}
-            </div>
-          </section>
-        )}
-
-        {/* SECTION 03: How It Works */}
-        <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-12 sm:py-16 border-t border-white/[0.08]">
-          <div className="md:col-span-4 lg:col-span-3 md:sticky md:top-28 md:self-start space-y-1.5">
-            <span className="font-mono text-xs text-neutral-400 font-semibold tracking-wider block">
-              03
-            </span>
-            <h2 className="font-serif sm:font-sans font-bold text-2xl sm:text-3xl text-white tracking-tight">
-              How It Works
-            </h2>
-          </div>
-
-          <div className="md:col-span-8 lg:col-span-9 space-y-6 md:pl-6 md:border-l border-white/[0.08]">
-            <p className="text-sm sm:text-base text-neutral-300 font-light leading-relaxed">
-              {project.solution}
-            </p>
-
-            {/* Architecture Directory Tree Terminal Box */}
-            {project.directoryTree && (
-              <CodeBlock
-                code={project.directoryTree}
-                filename="workspace-architecture-tree"
-                language="tree"
-                isTree={true}
-              />
-            )}
-
-            {/* Layered System Breakdown Cards */}
-            {project.systemBreakdown.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                {project.systemBreakdown.map((layer, idx) => (
-                  <div
-                    key={idx}
-                    className="p-5 rounded-2xl bg-[#0e1017] border border-white/[0.06] space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-white">
-                        {layer.layer}
-                      </h3>
-                      <span className="text-[10px] font-mono text-neutral-500">
-                        Layer 0{idx + 1}
-                      </span>
-                    </div>
-                    <p className="text-xs text-neutral-400 leading-relaxed font-light">
-                      {layer.description}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {layer.technologies.map((t) => (
-                        <span
-                          key={t}
-                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] text-neutral-400 border border-white/[0.06]"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+        {hasFeaturesSection && (
+          <section className="flex flex-col md:flex-row items-stretch py-14 sm:py-16 border-t border-white/[0.08]">
+            <div className="md:w-[250px] lg:w-[270px] shrink-0 md:pr-8 mb-6 md:mb-0">
+              <div className="md:sticky md:top-28 space-y-2">
+                <span
+                  className="font-mono text-xs font-semibold tracking-widest block"
+                  style={{ color: accent }}
+                >
+                  {featuresNum}
+                </span>
+                <h2 className="font-serif font-normal text-3xl text-white tracking-tight leading-tight">
+                  Key Features
+                </h2>
               </div>
-            )}
-          </div>
-        </section>
-
-        {/* SECTION 04: Key Decisions */}
-        {(project.technicalDecisions.length > 0 ||
-          codeSnippetToDisplay?.code) && (
-          <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-12 sm:py-16 border-t border-white/[0.08]">
-            <div className="md:col-span-4 lg:col-span-3 md:sticky md:top-28 md:self-start space-y-1.5">
-              <span className="font-mono text-xs text-neutral-400 font-semibold tracking-wider block">
-                04
-              </span>
-              <h2 className="font-serif sm:font-sans font-bold text-2xl sm:text-3xl text-white tracking-tight">
-                Key Decisions
-              </h2>
             </div>
 
-            <div className="md:col-span-8 lg:col-span-9 space-y-6 md:pl-6 md:border-l border-white/[0.08]">
-              {project.technicalDecisions.map((dec, idx) => (
-                <div key={idx} className="space-y-2">
-                  <h3 className="text-base font-bold text-white tracking-tight">
-                    {dec.decision}
-                  </h3>
-                  <p className="text-sm text-neutral-300 font-light leading-relaxed">
-                    {dec.rationale}
-                  </p>
-                  <p className="text-xs font-mono text-neutral-500">
-                    <strong className="text-neutral-400">Tradeoff: </strong>
-                    {dec.tradeoff}
-                  </p>
-                </div>
+            <div
+              aria-hidden="true"
+              className="hidden md:block w-px bg-white/[0.08] shrink-0 self-stretch"
+            />
+
+            <div className="flex-1 md:pl-10 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-7">
+              {validFeatures.map((feature, index) => (
+                <article
+                  key={`${feature.title}-${index}`}
+                  className="pt-4 border-t border-white/[0.09] space-y-2"
+                >
+                  <span
+                    className="font-mono text-[11px] tracking-widest block"
+                    style={{ color: accent }}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  {feature.title && (
+                    <h3 className="text-base font-medium text-white leading-snug">
+                      {feature.title}
+                    </h3>
+                  )}
+                  {feature.description && (
+                    <p className="text-sm text-neutral-400 leading-relaxed font-light">
+                      {feature.description}
+                    </p>
+                  )}
+                </article>
               ))}
+            </div>
+          </section>
+        )}
 
-              {/* Embedded Code Snippet Box (Shared Zod / Type Contracts) */}
-              {codeSnippetToDisplay?.code && (
-                <div className="mt-4">
-                  <CodeBlock
-                    code={codeSnippetToDisplay.code}
-                    title={codeSnippetToDisplay.title}
-                    filename={codeSnippetToDisplay.filename}
-                    language="typescript"
-                  />
+        {/* SECTION 03: How It Works (Clean Rows + Tech Logos — No Code/Tree) */}
+        {hasHowItWorksSection && (
+          <section className="flex flex-col md:flex-row items-stretch py-14 sm:py-16 border-t border-white/[0.08]">
+            <div className="md:w-[250px] lg:w-[270px] shrink-0 md:pr-8 mb-6 md:mb-0">
+              <div className="md:sticky md:top-28 space-y-2">
+                <span
+                  className="font-mono text-xs font-semibold tracking-widest block"
+                  style={{ color: accent }}
+                >
+                  {howNum}
+                </span>
+                <h2 className="font-serif font-normal text-3xl text-white tracking-tight leading-tight">
+                  How It Works
+                </h2>
+              </div>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="hidden md:block w-px bg-white/[0.08] shrink-0 self-stretch"
+            />
+
+            <div className="flex-1 md:pl-10 space-y-10">
+              {project.solution && (
+                <p className="text-sm sm:text-base text-neutral-200 font-light leading-relaxed whitespace-pre-line">
+                  {project.solution}
+                </p>
+              )}
+
+              {/* System Layers as Clean Horizontal Hairline Rows */}
+              {(project.systemBreakdown || []).length > 0 && (
+                <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+                  {project.systemBreakdown.map((layer, idx) => {
+                    const LayerIcon = getLayerIcon(layer.layer);
+                    return (
+                      <div
+                        key={idx}
+                        className="py-5 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-5 items-start"
+                      >
+                        <div className="sm:col-span-4 flex items-center gap-2.5">
+                          <LayerIcon
+                            size={15}
+                            style={{ color: accent }}
+                            className="shrink-0"
+                          />
+                          <h3 className="text-sm font-medium text-white">
+                            {layer.layer}
+                          </h3>
+                        </div>
+
+                        <div className="sm:col-span-8 space-y-3">
+                          <p className="text-sm text-neutral-400 leading-relaxed font-light">
+                            {layer.description}
+                          </p>
+                          {Array.isArray(layer.technologies) &&
+                            layer.technologies.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {layer.technologies.map((t) => {
+                                  const { Icon: TechLogo, color: logoColor } =
+                                    resolveTechIcon(t);
+                                  return (
+                                    <span
+                                      key={t}
+                                      className="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-1 rounded-lg bg-white/[0.03] text-neutral-200 border border-white/[0.07]"
+                                    >
+                                      <TechLogo
+                                        size={13}
+                                        style={{ color: logoColor }}
+                                        className="shrink-0"
+                                      />
+                                      <span>{t}</span>
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Technical Decisions */}
+              {(project.technicalDecisions || []).length > 0 && (
+                <div className="space-y-5">
+                  <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500 block">
+                    Key Decisions &amp; Tradeoffs
+                  </span>
+                  <div className="space-y-6">
+                    {project.technicalDecisions.map((dec, idx) => (
+                      <div key={idx} className="space-y-1.5">
+                        <h3 className="text-base font-medium text-white">
+                          {dec.decision}
+                        </h3>
+                        <p className="text-sm text-neutral-300 font-light leading-relaxed">
+                          {dec.rationale}
+                        </p>
+                        {dec.tradeoff && (
+                          <p className="text-xs font-mono text-neutral-500 pt-0.5">
+                            <span className="text-neutral-400">Tradeoff: </span>
+                            {dec.tradeoff}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
           </section>
         )}
 
-        {/* SECTION 05: Backend Architecture */}
-        {(project.backendArchitecture?.overview ||
-          project.backendArchitecture?.codeSnippet?.code) && (
-          <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-12 sm:py-16 border-t border-white/[0.08]">
-            <div className="md:col-span-4 lg:col-span-3 md:sticky md:top-28 md:self-start space-y-1.5">
-              <span className="font-mono text-xs text-neutral-400 font-semibold tracking-wider block">
-                05
-              </span>
-              <h2 className="font-serif sm:font-sans font-bold text-2xl sm:text-3xl text-white tracking-tight">
-                Backend Architecture
-              </h2>
+        {/* SECTION 04: Challenges & Fixes */}
+        {hasChallengesSection && (
+          <section className="flex flex-col md:flex-row items-stretch py-14 sm:py-16 border-t border-white/[0.08]">
+            <div className="md:w-[250px] lg:w-[270px] shrink-0 md:pr-8 mb-6 md:mb-0">
+              <div className="md:sticky md:top-28 space-y-2">
+                <span
+                  className="font-mono text-xs font-semibold tracking-widest block"
+                  style={{ color: accent }}
+                >
+                  {challengesNum}
+                </span>
+                <h2 className="font-serif font-normal text-3xl text-white tracking-tight leading-tight">
+                  Challenges
+                </h2>
+              </div>
             </div>
 
-            <div className="md:col-span-8 lg:col-span-9 space-y-6 md:pl-6 md:border-l border-white/[0.08]">
-              <p className="text-sm sm:text-base text-neutral-300 font-light leading-relaxed">
-                {project.backendArchitecture?.overview}
-              </p>
+            <div
+              aria-hidden="true"
+              className="hidden md:block w-px bg-white/[0.08] shrink-0 self-stretch"
+            />
 
-              {project.backendArchitecture?.codeSnippet?.code && (
-                <CodeBlock
-                  code={project.backendArchitecture.codeSnippet.code}
-                  filename={project.backendArchitecture.codeSnippet.filename}
-                  language="typescript"
-                />
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* SECTION 06: Challenges Overcome (Status Badge Alert Cards) */}
-        {project.challenges.length > 0 && (
-          <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-12 sm:py-16 border-t border-white/[0.08]">
-            <div className="md:col-span-4 lg:col-span-3 md:sticky md:top-28 md:self-start space-y-1.5">
-              <span className="font-mono text-xs text-neutral-400 font-semibold tracking-wider block">
-                06
-              </span>
-              <h2 className="font-serif sm:font-sans font-bold text-2xl sm:text-3xl text-white tracking-tight">
-                Challenges
-              </h2>
-            </div>
-
-            <div className="md:col-span-8 lg:col-span-9 space-y-4 md:pl-6 md:border-l border-white/[0.08]">
-              {project.challenges.map((c, idx) => (
+            <div className="flex-1 md:pl-10 divide-y divide-white/[0.08]">
+              {validChallenges.map((c, idx) => (
                 <div
                   key={idx}
-                  className="p-5 sm:p-6 rounded-2xl bg-[#0e1017] border border-white/[0.08] space-y-3"
+                  className={`${idx === 0 ? "pb-7" : "py-7"} space-y-3`}
                 >
-                  {/* Status Badge Header */}
-                  <div className="flex items-center gap-2">
-                    <span className="size-2 rounded-full bg-rose-500 animate-pulse" />
-                    <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
-                      {c.title}
-                    </h3>
-                  </div>
-
-                  <p className="text-xs sm:text-sm text-neutral-300 font-light leading-relaxed">
-                    <strong className="text-neutral-200 font-medium">
-                      Symptom:{" "}
-                    </strong>
-                    {c.description}
-                  </p>
-
-                  <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.04] space-y-1 font-mono text-xs">
-                    <p className="text-neutral-200">
-                      <strong className="text-emerald-400 uppercase text-[10px] tracking-wider">
-                        Engineered Fix:{" "}
-                      </strong>
+                  <h3 className="text-base font-medium text-white">
+                    {c.title}
+                  </h3>
+                  {c.description && (
+                    <p className="text-sm text-neutral-400 font-light leading-relaxed">
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-neutral-500 mr-2">
+                        Problem
+                      </span>
+                      {c.description}
+                    </p>
+                  )}
+                  {c.resolution && (
+                    <p className="text-sm text-neutral-200 font-light leading-relaxed">
+                      <span
+                        className="font-mono text-[11px] uppercase tracking-wider mr-2"
+                        style={{ color: accent }}
+                      >
+                        Fix
+                      </span>
                       {c.resolution}
                     </p>
-                    <p className="text-neutral-500 pt-0.5">
-                      <strong>Impact: </strong>
+                  )}
+                  {c.impact && (
+                    <p className="text-xs font-mono text-neutral-400 pt-1">
+                      <span className="text-neutral-500 uppercase mr-2">
+                        Outcome
+                      </span>
                       {c.impact}
                     </p>
-                  </div>
+                  )}
                 </div>
               ))}
             </div>
           </section>
         )}
 
-        {/* SECTION 07: What I Learned */}
-        {project.whatILearned && project.whatILearned.length > 0 && (
-          <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-12 sm:py-16 border-t border-white/[0.08]">
-            <div className="md:col-span-4 lg:col-span-3 md:sticky md:top-28 md:self-start space-y-1.5">
-              <span className="font-mono text-xs text-neutral-400 font-semibold tracking-wider block">
-                07
-              </span>
-              <h2 className="font-serif sm:font-sans font-bold text-2xl sm:text-3xl text-white tracking-tight">
-                What I Learned
-              </h2>
-            </div>
-
-            <div className="md:col-span-8 lg:col-span-9 space-y-4 md:pl-6 md:border-l border-white/[0.08]">
-              {project.whatILearned.map((lesson, idx) => (
-                <div
-                  key={idx}
-                  className="p-4 rounded-xl bg-[#0e1017] border border-white/[0.06] text-xs sm:text-sm text-neutral-300 leading-relaxed font-light"
+        {/* SECTION 05: Outcomes & What I Learned */}
+        {hasOutcomesSection && (
+          <section className="flex flex-col md:flex-row items-stretch py-14 sm:py-16 border-t border-white/[0.08]">
+            <div className="md:w-[250px] lg:w-[270px] shrink-0 md:pr-8 mb-6 md:mb-0">
+              <div className="md:sticky md:top-28 space-y-2">
+                <span
+                  className="font-mono text-xs font-semibold tracking-widest block"
+                  style={{ color: accent }}
                 >
-                  <strong className="text-white font-medium block mb-1">
-                    Takeaway 0{idx + 1}:
-                  </strong>
-                  {lesson}
+                  {outcomesNum}
+                </span>
+                <h2 className="font-serif font-normal text-3xl text-white tracking-tight leading-tight">
+                  What I Learned
+                </h2>
+              </div>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="hidden md:block w-px bg-white/[0.08] shrink-0 self-stretch"
+            />
+
+            <div className="flex-1 md:pl-10 space-y-8">
+              {(project.metrics || []).length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] border-y border-white/[0.08]">
+                  {project.metrics.map((metric, idx) => (
+                    <div
+                      key={idx}
+                      className={`py-5 ${idx > 0 ? "sm:pl-6" : ""} ${idx < project.metrics.length - 1 ? "sm:pr-6" : ""} space-y-1`}
+                    >
+                      <div className="font-serif text-3xl sm:text-4xl text-white tracking-tight">
+                        {metric.value}
+                      </div>
+                      <span
+                        className="text-[11px] font-mono uppercase tracking-wider block"
+                        style={{ color: accent }}
+                      >
+                        {metric.label}
+                      </span>
+                      {metric.description && (
+                        <p className="text-xs text-neutral-500 leading-relaxed pt-0.5">
+                          {metric.description}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
+
+              {project.whatILearned && project.whatILearned.length > 0 && (
+                <div className="space-y-4">
+                  {(project.metrics || []).length > 0 && (
+                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-neutral-500 block">
+                      Key Takeaways
+                    </span>
+                  )}
+                  <ol className="divide-y divide-white/[0.08]">
+                    {project.whatILearned.map((lesson, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-4 sm:gap-5 py-5 first:pt-0 last:pb-0"
+                      >
+                        <span
+                          className="font-mono text-[11px] font-semibold tracking-wider px-2.5 py-1 rounded-lg border shrink-0 mt-0.5"
+                          style={{
+                            color: accent,
+                            borderColor: `${accent}35`,
+                            backgroundColor: `${accent}10`,
+                          }}
+                        >
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <p className="text-sm sm:text-[15.5px] text-neutral-200 leading-[1.8] font-light">
+                          {lesson}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
             </div>
           </section>
         )}
 
-        {/* 5. "UP NEXT" Minimalist Editorial Transition (Exact Match to User Reference) */}
+        {/* ============================================================== */}
+        {/* PART 5: EXISTING "UP NEXT" EDITORIAL TRANSITION (NO EXTRA CTA) */}
+        {/* ============================================================== */}
         {nextProject && (
           <section className="py-20 sm:py-28 border-t border-white/[0.08] text-center space-y-6 sm:space-y-8 select-none">
-            {/* Ornamental Flourish Header: —— ꕥ UP NEXT ꕥ —— */}
             <div className="flex items-center justify-center gap-3 sm:gap-4">
               <div className="w-16 sm:w-28 h-px bg-gradient-to-r from-transparent to-neutral-700" />
-
-              {/* Left Filigree Curl */}
               <svg
                 width="28"
                 height="14"
@@ -755,12 +1079,9 @@ export default function CaseStudyClient({
                   strokeLinecap="round"
                 />
               </svg>
-
               <span className="font-mono text-[11px] sm:text-xs tracking-[0.28em] uppercase text-neutral-400 font-medium">
                 Up Next
               </span>
-
-              {/* Right Mirrored Filigree Curl */}
               <svg
                 width="28"
                 height="14"
@@ -775,11 +1096,9 @@ export default function CaseStudyClient({
                   strokeLinecap="round"
                 />
               </svg>
-
               <div className="w-16 sm:w-28 h-px bg-gradient-to-l from-transparent to-neutral-700" />
             </div>
 
-            {/* Classical Editorial Serif Title */}
             <div className="space-y-4">
               <Link
                 href={`/projects/${nextProject.slug}`}
@@ -790,13 +1109,11 @@ export default function CaseStudyClient({
                 </h2>
               </Link>
 
-              {/* Centered Descriptive Tagline */}
               <p className="text-sm sm:text-base md:text-lg text-neutral-400 font-light max-w-xl mx-auto leading-relaxed px-4">
                 {nextProject.tagline}
               </p>
             </div>
 
-            {/* Bottom Category Badge & Circular Arrow Button */}
             <div className="pt-2">
               <Link
                 href={`/projects/${nextProject.slug}`}
@@ -807,7 +1124,7 @@ export default function CaseStudyClient({
                 <span
                   className="font-mono text-xs uppercase tracking-[0.24em] transition-colors duration-300"
                   style={{
-                    color: nextBtnHovered ? currentTheme.primary : "#a3a3a3",
+                    color: nextBtnHovered ? accent : "#a3a3a3",
                   }}
                 >
                   {nextProject.category}
@@ -815,26 +1132,21 @@ export default function CaseStudyClient({
 
                 <div
                   className={`size-10 sm:size-11 rounded-full border flex items-center justify-center transition-all duration-300 ${
-                    nextBtnHovered ? "scale-110" : "animate-pulse"
+                    nextBtnHovered ? "scale-110" : ""
                   }`}
                   style={{
-                    borderColor: nextBtnHovered
-                      ? currentTheme.primary
-                      : `${currentTheme.primary}70`,
+                    borderColor: nextBtnHovered ? accent : `${accent}60`,
                     backgroundColor: nextBtnHovered
-                      ? `${currentTheme.primary}20`
-                      : "rgba(255, 255, 255, 0.03)",
-                    boxShadow: nextBtnHovered
-                      ? `0 0 25px ${currentTheme.glow}`
-                      : `0 0 14px ${currentTheme.glow}80`,
-                    color: nextBtnHovered ? currentTheme.primary : "#e5e7eb",
+                      ? `${accent}18`
+                      : "rgba(255, 255, 255, 0.02)",
+                    color: nextBtnHovered ? accent : "#e5e7eb",
                   }}
                 >
                   <ArrowUpRight
                     size={16}
                     className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     style={{
-                      color: nextBtnHovered ? currentTheme.primary : "#e5e7eb",
+                      color: nextBtnHovered ? accent : "#e5e7eb",
                     }}
                   />
                 </div>
@@ -844,130 +1156,32 @@ export default function CaseStudyClient({
         )}
       </div>
 
-      {/* 7. GitHub Multi-Repo Modal Dialog */}
-      {githubModalOpen && (
+      {/* Fullscreen Image Expand Modal */}
+      {zoomedSrc && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
-          onClick={() => setGithubModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/92 backdrop-blur-xl flex items-center justify-center p-4 sm:p-8"
+          onClick={() => setZoomedSrc(null)}
         >
+          <button
+            type="button"
+            onClick={() => setZoomedSrc(null)}
+            aria-label="Close expanded preview"
+            className="fixed top-5 right-5 z-50 size-11 rounded-full bg-zinc-900 border border-white/20 text-white flex items-center justify-center hover:bg-zinc-800 cursor-pointer"
+          >
+            <X size={20} />
+          </button>
           <div
-            className="relative w-full max-w-md rounded-2xl bg-[#0c0e14] border border-white/15 p-6 shadow-[0_25px_70px_rgba(0,0,0,0.85)] animate-in zoom-in-95 duration-200 space-y-5"
+            className="relative max-w-6xl w-full max-h-[85vh] aspect-[16/10] rounded-2xl overflow-hidden border border-white/15 bg-black"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-              <div className="flex items-center gap-3">
-                <div
-                  className="size-10 rounded-xl flex items-center justify-center border"
-                  style={{
-                    backgroundColor: `${currentTheme.primary}15`,
-                    borderColor: `${currentTheme.primary}40`,
-                    color: currentTheme.primary,
-                  }}
-                >
-                  <FaGithub size={20} />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">
-                    Source Repositories
-                  </h3>
-                  <p className="font-mono text-xs text-neutral-400">
-                    Select codebase to explore
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setGithubModalOpen(false)}
-                className="size-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-neutral-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {/* Repositories List */}
-            <div className="space-y-3">
-              {/* Frontend / Client Repo */}
-              {(project.clientUrl || project.githubUrl) && (
-                <a
-                  href={project.clientUrl || project.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setGithubModalOpen(false)}
-                  className="flex items-center justify-between p-4 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/20 transition-all group cursor-pointer"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-white group-hover:text-primary transition-colors">
-                        Frontend / Client
-                      </span>
-                      <span
-                        className="font-mono text-[10px] px-2 py-0.5 rounded-full font-medium"
-                        style={{
-                          backgroundColor: `${currentTheme.primary}20`,
-                          color: currentTheme.primary,
-                        }}
-                      >
-                        Client App
-                      </span>
-                    </div>
-                    <span className="font-mono text-xs text-neutral-400 block truncate max-w-[260px]">
-                      {(project.clientUrl || project.githubUrl)?.replace(
-                        "https://github.com/",
-                        "",
-                      )}
-                    </span>
-                  </div>
-                  <ArrowUpRight
-                    size={16}
-                    className="text-neutral-500 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
-                  />
-                </a>
-              )}
-
-              {/* Backend / Server Repo */}
-              {project.serverUrl && (
-                <a
-                  href={project.serverUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setGithubModalOpen(false)}
-                  className="flex items-center justify-between p-4 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/20 transition-all group cursor-pointer"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-white group-hover:text-primary transition-colors">
-                        Backend / Server API
-                      </span>
-                      <span
-                        className="font-mono text-[10px] px-2 py-0.5 rounded-full font-medium"
-                        style={{
-                          backgroundColor: `${currentTheme.primary}20`,
-                          color: currentTheme.primary,
-                        }}
-                      >
-                        API Service
-                      </span>
-                    </div>
-                    <span className="font-mono text-xs text-neutral-400 block truncate max-w-[260px]">
-                      {project.serverUrl.replace("https://github.com/", "")}
-                    </span>
-                  </div>
-                  <ArrowUpRight
-                    size={16}
-                    className="text-neutral-500 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
-                  />
-                </a>
-              )}
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                onClick={() => setGithubModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-xs font-mono text-neutral-300 transition-colors cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
+            <Image
+              loader={cloudinaryImageLoader}
+              src={zoomedSrc}
+              alt={`${project.title} full screen preview`}
+              fill
+              className="object-contain"
+              sizes="100vw"
+            />
           </div>
         </div>
       )}

@@ -3,7 +3,11 @@ import type { CaseStudy } from "@/data/projects";
 import type { DbProjectRow } from "@/lib/db/projects";
 import CaseStudyClient from "./CaseStudyClient";
 import { buildDynamicMetadata, getBaseSiteUrl } from "@/lib/seo/metadata";
-import { getCachedProjects, getCachedSeoSettings } from "@/lib/publicData";
+import {
+  getCachedProjects,
+  getCachedSeoSettings,
+  getCachedTechStack,
+} from "@/lib/publicData";
 import {
   generateBreadcrumbJsonLd,
   generateProjectJsonLd,
@@ -52,7 +56,12 @@ function mapDbProject(project: DbProjectRow): CaseStudy {
       infrastructure: project.architecture?.infrastructure || [],
     },
     systemBreakdown: project.system_breakdown || [],
-    challenges: project.challenges || [],
+    challenges: (project.challenges || []).map((c: any) => ({
+      title: c?.title || "",
+      description: c?.description || c?.problem || "",
+      resolution: c?.resolution || c?.solution || "",
+      impact: c?.impact || "",
+    })),
     technicalDecisions: project.technical_decisions || [],
     keyFeatures: (project.key_features || []).map((feat: any, idx: number) => {
       if (typeof feat === "string") {
@@ -99,10 +108,27 @@ export default async function ProjectCaseStudyPage({
   params,
 }: CaseStudyPageProps) {
   const { slug } = await params;
-  const [dbProjects, seoSettings] = await Promise.all([
+  const [dbProjects, seoSettings, techCategories] = await Promise.all([
     getCachedProjects(),
     getCachedSeoSettings().catch(() => null),
+    getCachedTechStack().catch(() => []),
   ]);
+
+  const techIconMap: Record<
+    string,
+    { iconSlug?: string; brandColor?: string }
+  > = {};
+  for (const cat of techCategories) {
+    for (const item of cat.items || []) {
+      const key = item.name.toLowerCase().trim();
+      if (key && !techIconMap[key]) {
+        techIconMap[key] = {
+          iconSlug: item.icon_slug || undefined,
+          brandColor: item.brand_color || undefined,
+        };
+      }
+    }
+  }
 
   const projectIndex = dbProjects.findIndex((entry) => entry.slug === slug);
   if (projectIndex === -1) notFound();
@@ -167,7 +193,12 @@ export default async function ProjectCaseStudyPage({
           __html: serializeJsonLd(breadcrumbJsonLd),
         }}
       />
-      <CaseStudyClient project={project} prevProject={prev} nextProject={next} />
+      <CaseStudyClient
+        project={project}
+        prevProject={prev}
+        nextProject={next}
+        techIconMap={techIconMap}
+      />
     </>
   );
 }
