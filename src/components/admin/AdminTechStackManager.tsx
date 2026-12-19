@@ -30,7 +30,7 @@ import { useToast } from "@/components/admin/ui/Toast";
 import ConfirmModal from "@/components/admin/ui/ConfirmModal";
 import AdminModal from "@/components/admin/ui/AdminModal";
 import { useThemeAccent } from "@/components/theme/ThemeProvider";
-import { getIconForTech } from "@/components/ui/TechBadge";
+import { getIconForTech, resolveReadableIconColor } from "@/components/ui/TechBadge";
 
 // Custom Architectural Category SVGs matching public design
 const FrontendIcon = ({
@@ -398,7 +398,10 @@ export default function AdminTechStackManager({
       (c) => c.id === editingItem.category_id,
     );
     const iconData = getIconForTech(editingItem.name.trim(), editingItem.icon_slug);
-    const brandColor = editingItem.brand_color || iconData.color || "#38bdf8";
+    const brandColor = resolveReadableIconColor(
+      editingItem.brand_color,
+      iconData.color || "#38bdf8",
+    );
     const itemId = editingItem.id || `tech_${Date.now()}`;
 
     const newItemData = {
@@ -851,7 +854,10 @@ export default function AdminTechStackManager({
                       {items.map((item, itemIdx) => {
                         const iconData = getIconForTech(item.name, item.icon_slug);
                         const BrandIcon = iconData.icon;
-                        const iconColor = item.brand_color || iconData.color;
+                        const iconColor = resolveReadableIconColor(
+                          item.brand_color,
+                          iconData.color,
+                        );
 
                         const isOver =
                           dragOverTechInfo?.catId === category.id &&
@@ -1059,8 +1065,10 @@ export default function AdminTechStackManager({
                             ...editingItem,
                             name: sugg.name,
                             icon_slug: sugg.icon_slug,
-                            brand_color:
-                              sugg.brand_color || iconData.color || "#38bdf8",
+                            brand_color: resolveReadableIconColor(
+                              sugg.brand_color,
+                              iconData.color || "#38bdf8",
+                            ),
                           });
                           setShowSuggestions(false);
                         }}
@@ -1068,7 +1076,12 @@ export default function AdminTechStackManager({
                       >
                         <Icon
                           size={16}
-                          style={{ color: sugg.brand_color || iconData.color }}
+                          style={{
+                            color: resolveReadableIconColor(
+                              sugg.brand_color,
+                              iconData.color,
+                            ),
+                          }}
                         />
                         <span className="font-medium">{sugg.name}</span>
                         {sugg.category_name && (
