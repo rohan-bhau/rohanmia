@@ -24,6 +24,7 @@
 }
 
 :root {
+  color-scheme: dark;
   --background: #08090a;
   --foreground: #f4f4f5;
   --card: #0f1115;

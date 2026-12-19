@@ -83,6 +83,8 @@ export default async function RootLayout({
   return (
     <html lang="en" className="dark" data-accent={initialAccent} suppressHydrationWarning>
       <head>
+        <meta name="color-scheme" content="dark" />
+        <meta name="darkreader-lock" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var k='rohan_portfolio_accent',v=localStorage.getItem(k);if(!v){var m=document.cookie.match(/(?:^|; )rohan_portfolio_accent=([^;]+)/);v=m&&m[1];}if(v&&['cyan','violet','emerald','rose','amber','mono'].indexOf(v)!==-1){document.documentElement.setAttribute('data-accent',v);}}catch(e){}})();`,
