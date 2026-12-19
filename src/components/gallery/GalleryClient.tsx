@@ -3,7 +3,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import { cloudinaryImageLoader } from "@/lib/cloudinaryLoader";
+import {
+  cloudinaryImageLoader,
+  getGalleryThumbnailUrl,
+  getGalleryCropObjectPosition,
+  type GalleryThumbnailCrop,
+} from "@/lib/cloudinaryLoader";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Maximize2,
@@ -24,6 +29,7 @@ export interface GalleryItem {
   caption?: string;
   date?: string;
   position?: "top" | "center" | "bottom" | string;
+  thumbnailCrop?: GalleryThumbnailCrop | null;
 }
 
 // Single, clean, meaningful categories
@@ -135,6 +141,7 @@ export function formatGalleryImages(rawImages: any[]): GalleryItem[] {
               })
             : "2026"),
         position: img.position || autoPos,
+        thumbnailCrop: img.thumbnail_crop || img.thumbnailCrop || null,
       };
     });
   }
@@ -362,18 +369,21 @@ export default function GalleryClient({ initialImages }: GalleryClientProps) {
                     {/* Clean Photo: 100% unobstructed when not hovering */}
                     <Image
                       loader={cloudinaryImageLoader}
-                      src={item.src}
+                      src={getGalleryThumbnailUrl(item.src, item.thumbnailCrop)}
                       alt={item.caption ? `${item.title} — ${item.caption}` : item.title}
                       fill
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                       style={{
-                        objectPosition:
+                        objectPosition: getGalleryCropObjectPosition(
+                          item.src,
+                          item.thumbnailCrop,
                           item.position ||
-                          (item.category === "Personal" ||
-                          item.category === "Travel"
-                            ? "top"
-                            : "center"),
+                            (item.category === "Personal" ||
+                            item.category === "Travel"
+                              ? "top"
+                              : "center"),
+                        ),
                       }}
                       loading={index < 6 ? "eager" : "lazy"}
                     />

@@ -31,8 +31,13 @@ import { DbGalleryPhotoRow } from "@/lib/db/gallery";
 import { useToast } from "@/components/admin/ui/Toast";
 import ConfirmModal from "@/components/admin/ui/ConfirmModal";
 import AdminModal from "@/components/admin/ui/AdminModal";
-import ImageCropModal from "@/components/admin/ui/ImageCropModal";
+import GalleryFrameModal from "@/components/admin/ui/GalleryFrameModal";
 import { useThemeAccent } from "@/components/theme/ThemeProvider";
+import {
+  cloudinaryImageLoader,
+  getGalleryThumbnailUrl,
+  getGalleryCropObjectPosition,
+} from "@/lib/cloudinaryLoader";
 
 export default function AdminGalleryPage() {
   const { currentTheme } = useThemeAccent();
@@ -114,7 +119,8 @@ export default function AdminGalleryPage() {
         category: editingPhoto.category || "Moments",
         caption: editingPhoto.caption ? editingPhoto.caption.trim() : "",
         date: editingPhoto.date || "2026",
-        position: "center",
+        position: editingPhoto.position || "center",
+        thumbnail_crop: editingPhoto.thumbnail_crop ?? null,
         sort_order: Number(editingPhoto.sort_order) || photos.length + 1,
       });
 
@@ -428,11 +434,19 @@ export default function AdminGalleryPage() {
                 {/* 2. Interactive Image Slab with Hover-Only Reveal Overlay */}
                 <div className="relative w-full aspect-[4/3] rounded-2xl sm:rounded-3xl overflow-hidden bg-[#0c0d12] border border-white/[0.08] group-hover:border-white/30 transition-all duration-500 shadow-xl group-hover:shadow-2xl">
                   <Image
-                    src={photo.src}
+                    loader={cloudinaryImageLoader}
+                    src={getGalleryThumbnailUrl(photo.src, photo.thumbnail_crop)}
                     alt={photo.title}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    style={{
+                      objectPosition: getGalleryCropObjectPosition(
+                        photo.src,
+                        photo.thumbnail_crop,
+                        photo.position,
+                      ),
+                    }}
                   />
 
                   {/* HOVER-ONLY METADATA & CONTROLS OVERLAY */}
@@ -504,15 +518,28 @@ export default function AdminGalleryPage() {
 
               {editingPhoto.src ? (
                 <div className="space-y-2">
-                  <div className="relative w-full h-44 rounded-2xl overflow-hidden border border-white/20 bg-neutral-950 flex items-center justify-center">
+                  <div className="relative w-full aspect-[4/3] max-h-56 mx-auto rounded-2xl overflow-hidden border border-white/20 bg-neutral-950">
                     <Image
-                      src={editingPhoto.src}
-                      alt="Uploaded preview"
+                      loader={cloudinaryImageLoader}
+                      src={getGalleryThumbnailUrl(
+                        editingPhoto.src,
+                        editingPhoto.thumbnail_crop,
+                      )}
+                      alt="Gallery card preview"
                       fill
-                      unoptimized
-                      className="object-contain"
-                      sizes="(max-width: 768px) 100vw, 640px"
+                      className="object-cover"
+                      style={{
+                        objectPosition: getGalleryCropObjectPosition(
+                          editingPhoto.src,
+                          editingPhoto.thumbnail_crop,
+                          editingPhoto.position,
+                        ),
+                      }}
+                      sizes="(max-width: 768px) 100vw, 480px"
                     />
+                    <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10px] font-mono text-neutral-300">
+                      4:3 Card Preview (Full original opens on click)
+                    </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
@@ -522,13 +549,17 @@ export default function AdminGalleryPage() {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-mono text-white transition-colors cursor-pointer"
                     >
                       <RefreshCw size={12} />
-                      <span>Change Photograph</span>
+                      <span>Adjust Card Frame / Replace</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() =>
-                        setEditingPhoto({ ...editingPhoto, src: "" })
+                        setEditingPhoto({
+                          ...editingPhoto,
+                          src: "",
+                          thumbnail_crop: null,
+                        })
                       }
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-mono text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     >
@@ -550,10 +581,10 @@ export default function AdminGalleryPage() {
                     />
                   </div>
                   <span className="text-xs font-medium text-white">
-                    Upload &amp; Crop Photograph
+                    Upload &amp; Set 4:3 Card Frame
                   </span>
                   <span className="text-[10px] font-mono text-neutral-500">
-                    JPG, PNG, WebP up to 10MB
+                    JPG, JPEG, PNG, WebP, HEIC/HEIF (WhatsApp Docs) up to 25MB
                   </span>
                 </button>
               )}
@@ -705,19 +736,25 @@ export default function AdminGalleryPage() {
         </form>
       </AdminModal>
 
-      {/* Cloudinary Image Crop Modal */}
-      <ImageCropModal
+      {/* Non-Destructive Cloudinary Upload & 4:3 Card Frame Modal */}
+      <GalleryFrameModal
         isOpen={isCropOpen}
         onClose={() => setIsCropOpen(false)}
-        onSuccess={(url) => {
+        initialImageUrl={editingPhoto?.src || ""}
+        initialCrop={editingPhoto?.thumbnail_crop || null}
+        onConfirm={({ url, crop }) => {
           if (editingPhoto) {
-            setEditingPhoto({ ...editingPhoto, src: url });
+            setEditingPhoto({
+              ...editingPhoto,
+              src: url,
+              thumbnail_crop: crop,
+            });
           }
           setIsCropOpen(false);
-          showToast("Image uploaded to Cloudinary successfully.", "success");
+          showToast("4:3 card preview frame updated.", "success");
         }}
-        title="Crop & Upload Gallery Photograph"
-        subtitle="Crop your photograph and upload directly to Cloudinary CDN."
+        title="Upload & Frame Gallery Photograph"
+        subtitle="Full original is preserved for fullscreen view. Select the exact 4:3 area shown on the gallery card."
       />
 
       {/* Delete Confirmation */}

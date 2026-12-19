@@ -1,5 +1,6 @@
-import { executeSql, escapeSqlString } from '@/lib/postgres';
+import { executeSql, escapeSqlString, escapeSqlJson } from '@/lib/postgres';
 import { ensurePortfolioTables } from './schema';
+import type { GalleryThumbnailCrop } from '@/lib/cloudinaryLoader';
 
 export interface DbGalleryPhotoRow {
   id: string;
@@ -9,6 +10,7 @@ export interface DbGalleryPhotoRow {
   caption?: string;
   date?: string;
   position: string;
+  thumbnail_crop?: GalleryThumbnailCrop | null;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -30,13 +32,15 @@ export async function insertGalleryPhotoDb(photo: {
   caption?: string;
   date?: string;
   position?: string;
+  thumbnail_crop?: GalleryThumbnailCrop | null;
   sort_order?: number;
 }): Promise<DbGalleryPhotoRow> {
   await ensurePortfolioTables();
   const id = photo.id || `gal_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+  const cropSql = photo.thumbnail_crop ? escapeSqlJson(photo.thumbnail_crop) : 'NULL';
   const query = `
     INSERT INTO gallery_photos (
-      id, src, title, category, caption, date, position, sort_order
+      id, src, title, category, caption, date, position, thumbnail_crop, sort_order
     ) VALUES (
       ${escapeSqlString(id)},
       ${escapeSqlString(photo.src)},
@@ -45,6 +49,7 @@ export async function insertGalleryPhotoDb(photo: {
       ${escapeSqlString(photo.caption || '')},
       ${escapeSqlString(photo.date || '')},
       ${escapeSqlString(photo.position || 'center')},
+      ${cropSql},
       ${photo.sort_order ?? 0}
     )
     RETURNING *;
@@ -62,6 +67,9 @@ export async function updateGalleryPhotoDb(id: string, photo: Partial<DbGalleryP
   if (photo.caption !== undefined) updates.push(`caption = ${escapeSqlString(photo.caption)}`);
   if (photo.date !== undefined) updates.push(`date = ${escapeSqlString(photo.date)}`);
   if (photo.position !== undefined) updates.push(`position = ${escapeSqlString(photo.position)}`);
+  if (photo.thumbnail_crop !== undefined) {
+    updates.push(`thumbnail_crop = ${photo.thumbnail_crop ? escapeSqlJson(photo.thumbnail_crop) : 'NULL'}`);
+  }
   if (photo.sort_order !== undefined) updates.push(`sort_order = ${photo.sort_order}`);
 
   const query = `
