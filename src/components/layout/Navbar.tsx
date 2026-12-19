@@ -84,7 +84,10 @@ const getCurvedNavPath = (index?: number) => {
 };
 
 export default function Navbar() {
-  const pathname = usePathname();
+  const rawPathname = usePathname();
+  // Vercel ISR revalidates the root route with internal pathname "/index" instead of "/"
+  const pathname =
+    !rawPathname || rawPathname === "/index" ? "/" : rawPathname;
   const router = useRouter();
   const [isScrolled, setIsScrolled] = useState(false);
   const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);

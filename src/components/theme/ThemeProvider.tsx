@@ -21,24 +21,14 @@ export function ThemeProvider({
   children: React.ReactNode;
   initialAccent?: AccentColor;
 }) {
-  const [accent, setAccentState] = useState<AccentColor>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY) as AccentColor;
-        if (saved && THEME_OPTIONS.some((t) => t.id === saved)) {
-          return saved;
-        }
-      } catch {}
-    }
-    return initialAccent;
-  });
+  const [accent, setAccentState] = useState<AccentColor>(initialAccent);
 
   useEffect(() => {
     let accentTimer: number | undefined;
     try {
       const saved = localStorage.getItem(STORAGE_KEY) as AccentColor;
       if (saved && THEME_OPTIONS.some((t) => t.id === saved)) {
-        if (saved !== accent) {
+        if (saved !== initialAccent) {
           accentTimer = window.setTimeout(() => setAccentState(saved), 0);
         }
         document.documentElement.setAttribute("data-accent", saved);
@@ -52,7 +42,7 @@ export function ThemeProvider({
     return () => {
       if (accentTimer !== undefined) window.clearTimeout(accentTimer);
     };
-  }, [accent, initialAccent]);
+  }, [initialAccent]);
 
   const setAccent = (newAccent: AccentColor) => {
     setAccentState(newAccent);
