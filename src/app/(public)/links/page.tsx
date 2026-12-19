@@ -1,11 +1,10 @@
 import React from 'react';
 import { getPublicLinks } from '@/actions/adminLinks';
 import { getHeroData } from '@/actions/adminHero';
-import { getSettings } from '@/actions/adminSettings';
 import LinksClient from './LinksClient';
 
 import { buildDynamicMetadata, getBaseSiteUrl } from '@/lib/seo/metadata';
-import { getCachedSeoSettings } from '@/lib/publicData';
+import { getCachedSeoSettings, getCachedSiteSettings } from '@/lib/publicData';
 import {
   generateBreadcrumbJsonLd,
   generateLinksPageJsonLd,
@@ -22,7 +21,7 @@ export default async function LinksPage() {
   const [{ links, socialMap }, heroData, settings, seoSettings] = await Promise.all([
     getPublicLinks(),
     getHeroData(),
-    getSettings(),
+    getCachedSiteSettings().catch(() => null),
     getCachedSeoSettings().catch(() => null),
   ]);
 
@@ -31,10 +30,10 @@ export default async function LinksPage() {
     (heroData?.name ? `${heroData.name} ${heroData.surname || ''}`.trim() : '');
   const avatarUrl = seoSettings?.profile_image_url || heroData?.profile_image || '';
   const location = [seoSettings?.location_locality, seoSettings?.location_country].filter(Boolean).join(", ");
-  const roles = [
-    seoSettings?.professional_title,
-    ...(heroData?.rotating_roles || []),
-  ].filter((r): r is string => Boolean(r?.trim()));
+  const rawLinksRoles = settings?.social_links?.links_profile_roles;
+  const roles = Array.isArray(rawLinksRoles)
+    ? rawLinksRoles.filter((r): r is string => typeof r === 'string' && Boolean(r.trim()))
+    : [];
 
   const profileData = {
     name: primaryName,
