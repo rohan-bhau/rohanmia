@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import { cloudinaryImageLoader } from "@/lib/cloudinaryLoader";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Maximize2,
@@ -360,6 +361,7 @@ export default function GalleryClient({ initialImages }: GalleryClientProps) {
                   <div className="relative w-full aspect-[4/3] rounded-2xl sm:rounded-3xl overflow-hidden bg-[#0c0d12] border border-white/[0.08] group-hover:border-white/25 transition-all duration-500 shadow-xl group-hover:shadow-2xl">
                     {/* Clean Photo: 100% unobstructed when not hovering */}
                     <Image
+                      loader={cloudinaryImageLoader}
                       src={item.src}
                       alt={item.caption ? `${item.title} — ${item.caption}` : item.title}
                       fill
@@ -503,6 +505,7 @@ export default function GalleryClient({ initialImages }: GalleryClientProps) {
                   className="relative max-h-[58vh] sm:max-h-[64vh] max-w-4xl w-full h-full flex items-center justify-center p-2"
                 >
                   <Image
+                    loader={cloudinaryImageLoader}
                     src={activePhoto.src}
                     alt={activePhoto.title}
                     width={1200}

@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { cloudinaryImageLoader } from '@/lib/cloudinaryLoader';
 import { motion } from 'framer-motion';
 import { 
   MapPin, 
@@ -140,6 +141,7 @@ export default function LinksClient({
             <div className="relative size-24 rounded-full p-[2px] mb-3 shadow-xl">
               <div className="relative w-full h-full rounded-full overflow-hidden bg-[#121316]">
                 <Image
+                  loader={cloudinaryImageLoader}
                   src={displayAvatar}
                   alt={displayName}
                   fill

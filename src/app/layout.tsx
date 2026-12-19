@@ -5,9 +5,7 @@ import Providers from "@/components/shared/Providers";
 import Background from "@/components/shared/Background";
 import Preloader from "@/components/shared/Preloader";
 import { Toaster } from "sonner";
-import { cookies } from "next/headers";
 import { AccentColor } from "@/types/theme";
-import { auth } from "@/auth";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -54,15 +52,9 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const cookieAccent = cookieStore.get('rohan_portfolio_accent')?.value as AccentColor;
-  const initialAccent: AccentColor = 
-    (cookieAccent && ['cyan', 'violet', 'emerald', 'rose', 'amber', 'mono'].includes(cookieAccent))
-      ? cookieAccent
-      : 'cyan';
+  const initialAccent: AccentColor = 'cyan';
 
-  const [session, seoSettings, techStack, publicLinks, siteSettings] = await Promise.all([
-    auth().catch(() => null),
+  const [seoSettings, techStack, publicLinks, siteSettings] = await Promise.all([
     getCachedSeoSettings().catch(() => null),
     getCachedTechStack().catch(() => []),
     getCachedPublicLinks().catch(() => []),
@@ -90,6 +82,13 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className="dark" data-accent={initialAccent} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var k='rohan_portfolio_accent',v=localStorage.getItem(k);if(!v){var m=document.cookie.match(/(?:^|; )rohan_portfolio_accent=([^;]+)/);v=m&&m[1];}if(v&&['cyan','violet','emerald','rose','amber','mono'].indexOf(v)!==-1){document.documentElement.setAttribute('data-accent',v);}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body
         className={`${outfit.variable} ${geistMono.variable} ${newsreader.variable} ${instrumentSerif.variable} font-sans antialiased`}
       >
@@ -124,7 +123,7 @@ export default async function RootLayout({
           />
         )}
 
-        <Providers initialAccent={initialAccent} session={session}>
+        <Providers initialAccent={initialAccent}>
           <Preloader />
           <Background />
           <Toaster theme="dark" richColors position="top-right" />

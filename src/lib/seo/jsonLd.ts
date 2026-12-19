@@ -222,9 +222,11 @@ export function generateWebSiteJsonLd(seo: DbSeoSettingsRow, baseUrl: string) {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    ...(cleanBase ? { "@id": `${cleanBase}#website`, url: cleanBase } : {}),
-    name: seo.default_meta_title || seo.primary_name || undefined,
-    alternateName: seo.alternate_names?.length ? seo.alternate_names : undefined,
+    ...(cleanBase ? { "@id": `${cleanBase}#website`, url: `${cleanBase}/` } : {}),
+    name: seo.primary_name || "Md Rohan Mia",
+    alternateName: seo.alternate_names?.length
+      ? seo.alternate_names.slice(0, 4)
+      : ["Rohan Mia", "Rohan Bhau"],
     description: seo.default_meta_description || undefined,
     author: cleanBase ? { "@id": `${cleanBase}#person` } : undefined,
     publisher: cleanBase ? { "@id": `${cleanBase}#person` } : undefined,

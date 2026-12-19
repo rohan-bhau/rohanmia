@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { cloudinaryImageLoader } from "@/lib/cloudinaryLoader";
 import { motion } from "framer-motion";
 import { ArrowUpRight, Layers, FileText, Camera, Pencil } from "lucide-react";
 import { useThemeAccent } from "@/components/theme/ThemeProvider";
@@ -350,6 +351,7 @@ export default function Hero({
                 <div className="relative h-[400px] sm:h-[460px] w-full rounded-[2rem] overflow-hidden bg-[#08090a]">
                   {data.profile_image ? (
                     <Image
+                      loader={cloudinaryImageLoader}
                       src={data.profile_image}
                       alt={
                         profileImageAlt ||

@@ -41,7 +41,7 @@ export async function buildDynamicMetadata({
   ]);
 
   const baseUrl = getBaseSiteUrl(seoSettings?.canonical_base_url);
-  const cleanPath = path === "/" ? "" : path.startsWith("/") ? path : `/${path}`;
+  const cleanPath = path === "/" ? "/" : path.startsWith("/") ? path : `/${path}`;
   const canonicalUrl =
     pageSeo?.canonical_url ||
     project?.canonical_url ||

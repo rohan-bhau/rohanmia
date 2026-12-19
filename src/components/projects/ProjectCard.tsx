@@ -3,6 +3,7 @@
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { cloudinaryImageLoader } from '@/lib/cloudinaryLoader';
 import { Eye, ArrowRight } from 'lucide-react';
 import { CaseStudy } from '@/data/projects';
 import TechBadge from '@/components/ui/TechBadge';
@@ -189,6 +190,7 @@ export default function ProjectCard({ project, displayIndex, column }: ProjectCa
                 }`}
               >
                 <Image
+                  loader={cloudinaryImageLoader}
                   src={project.previewImage}
                   alt={project.title}
                   fill
@@ -204,6 +206,7 @@ export default function ProjectCard({ project, displayIndex, column }: ProjectCa
                   className="absolute inset-0 w-full h-full rounded-t-xl sm:rounded-t-2xl border-t-2 border-x-2 border-white/60 shadow-[0_30px_70px_rgba(0,0,0,0.85)] overflow-hidden bg-black/95 z-20 transition-all duration-500 ease-out opacity-0 translate-y-8 scale-90 pointer-events-none group-hover/card:opacity-100 group-hover/card:translate-y-0 group-hover/card:translate-x-4 sm:group-hover/card:translate-x-7 group-hover/card:rotate-2 group-hover/card:scale-100"
                 >
                   <Image
+                    loader={cloudinaryImageLoader}
                     src={project.hoverImage}
                     alt={`${project.title} Dashboard Preview`}
                     fill

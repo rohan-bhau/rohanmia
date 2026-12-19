@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { cloudinaryImageLoader } from "@/lib/cloudinaryLoader";
 import {
   ArrowLeft,
   ArrowRight,
@@ -372,6 +373,7 @@ export default function CaseStudyClient({
                   }}
                 >
                   <Image
+                    loader={cloudinaryImageLoader}
                     src={project.previewImage}
                     alt={project.title}
                     fill
@@ -399,6 +401,7 @@ export default function CaseStudyClient({
                     }}
                   >
                     <Image
+                      loader={cloudinaryImageLoader}
                       src={project.hoverImage}
                       alt={`${project.title} Secondary View`}
                       fill

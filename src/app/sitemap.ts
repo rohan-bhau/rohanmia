@@ -142,7 +142,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ? new Date(seoSettings.updated_at)
         : undefined;
 
-      const pageCanonical = override?.canonical_url || `${baseUrl}${page.path === "/" ? "" : page.path}`;
+      const pageCanonical = override?.canonical_url || `${baseUrl}${page.path === "/" ? "/" : page.path}`;
 
       return {
         url: pageCanonical,
