@@ -113,11 +113,12 @@ import {
   SiLeaflet
 } from 'react-icons/si';
 import { FaAws } from 'react-icons/fa6';
-import { Code2, Cpu, Database, Server, Laptop, Monitor, LineChart, ShieldCheck, Sparkles, Globe, Layers } from 'lucide-react';
+import { Code2, Cpu, Database, Server, Laptop, Monitor, LineChart, ShieldCheck, Sparkles, Globe, Layers, Mail } from 'lucide-react';
 
 interface TechBadgeProps {
   name: string;
   iconSlug?: string;
+  brandColor?: string;
   size?: 'sm' | 'md';
   className?: string;
 }
@@ -155,11 +156,16 @@ const ICON_MAP: Record<string, { icon: React.ComponentType<{ size?: number; styl
   'Stripe': { icon: SiStripe, color: '#635BFF' },
   'Cloudinary': { icon: SiCloudinary, color: '#3448C5' },
   'JWT': { icon: SiJsonwebtokens, color: '#ffffff' },
+  'Socket.io': { icon: SiSocketdotio, color: '#ffffff' },
+  'Socket.IO': { icon: SiSocketdotio, color: '#ffffff' },
   'WebSocket': { icon: SiSocketdotio, color: '#ffffff' },
   'HTML5': { icon: SiHtml5, color: '#E34F26' },
   'CSS3': { icon: SiCss, color: '#1572B6' },
   'Zod': { icon: SiZod, color: '#3E67B1' },
+  'Nodemailer': { icon: Mail, color: '#22B573' },
+  'Google OAuth': { icon: SiGoogle, color: '#4285F4' },
   'Google OAuth 2.0': { icon: SiGoogle, color: '#4285F4' },
+  'GitHub OAuth': { icon: SiGithub, color: '#ffffff' },
   'Google Cloud': { icon: SiGooglecloud, color: '#4285F4' },
   'Postman': { icon: SiPostman, color: '#FF6C37' },
   'GitHub': { icon: SiGithub, color: '#ffffff' },
@@ -188,10 +194,10 @@ const ICON_MAP: Record<string, { icon: React.ComponentType<{ size?: number; styl
   'npm': { icon: SiNpm, color: '#CB3837' },
   'NestJS': { icon: SiNestjs, color: '#E0234E' },
   'FastAPI': { icon: SiFastapi, color: '#009688' },
-  'Django': { icon: SiDjango, color: '#092E20' },
+  'Django': { icon: SiDjango, color: '#44B78B' },
   'Flask': { icon: SiFlask, color: '#ffffff' },
   'MySQL': { icon: SiMysql, color: '#4479A1' },
-  'SQLite': { icon: SiSqlite, color: '#003B57' },
+  'SQLite': { icon: SiSqlite, color: '#4FC3F7' },
   'Drizzle': { icon: SiDrizzle, color: '#C5F74F' },
   'Drizzle ORM': { icon: SiDrizzle, color: '#C5F74F' },
   'Clerk': { icon: SiClerk, color: '#6C47FF' },
@@ -200,11 +206,11 @@ const ICON_MAP: Record<string, { icon: React.ComponentType<{ size?: number; styl
   'Webpack': { icon: SiWebpack, color: '#8DD6F9' },
   'Babel': { icon: SiBabel, color: '#F9DC3E' },
   'Jest': { icon: SiJest, color: '#C21325' },
-  'Cypress': { icon: SiCypress, color: '#17202C' },
+  'Cypress': { icon: SiCypress, color: '#69D3A7' },
   'Vitest': { icon: SiVitest, color: '#FCC72B' },
-  'Mongoose': { icon: SiMongoose, color: '#880000' },
+  'Mongoose': { icon: SiMongoose, color: '#E04F5F' },
   'Resend': { icon: SiResend, color: '#ffffff' },
-  'Pusher': { icon: SiPusher, color: '#300D4F' },
+  'Pusher': { icon: SiPusher, color: '#8B5CF6' },
   'AWS': { icon: FaAws, color: '#FF9900' },
   'Kafka': { icon: SiApachekafka, color: '#E05A47' },
   'Apache Kafka': { icon: SiApachekafka, color: '#E05A47' },
@@ -254,7 +260,7 @@ const ICON_MAP: Record<string, { icon: React.ComponentType<{ size?: number; styl
   'Flink': { icon: SiApacheflink, color: '#E6526F' },
   'Apache Flink': { icon: SiApacheflink, color: '#E6526F' },
   'Celery': { icon: SiCelery, color: '#37814A' },
-  'MariaDB': { icon: SiMariadb, color: '#003545' },
+  'MariaDB': { icon: SiMariadb, color: '#4EA8DE' },
   'Neo4j': { icon: SiNeo4J, color: '#008CC1' },
   'GitLab': { icon: SiGitlab, color: '#FC6D26' },
   // Icon Slugs for direct 1:1 database lookup
@@ -322,6 +328,7 @@ NORMALIZED_ICON_MAP['leaflet'] = { icon: SiLeaflet, color: '#199900' };
 NORMALIZED_ICON_MAP['nextauth'] = { icon: ShieldCheck, color: '#A855F7' };
 NORMALIZED_ICON_MAP['restapis'] = { icon: Globe, color: '#A855F7' };
 NORMALIZED_ICON_MAP['socketio'] = { icon: SiSocketdotio, color: '#ffffff' };
+NORMALIZED_ICON_MAP['socketdotio'] = { icon: SiSocketdotio, color: '#ffffff' };
 NORMALIZED_ICON_MAP['cloudinary'] = { icon: SiCloudinary, color: '#3448C5' };
 NORMALIZED_ICON_MAP['docker'] = { icon: SiDocker, color: '#2496ED' };
 NORMALIZED_ICON_MAP['express'] = { icon: SiExpress, color: '#ffffff' };
@@ -393,6 +400,7 @@ export function getIconForTech(name: string, iconSlug?: string) {
   if (lower.includes('tailwind')) return ICON_MAP['Tailwind CSS'];
   if (lower.includes('postgres') || lower.includes('pg')) return ICON_MAP['PostgreSQL'];
   if (lower.includes('mongo')) return ICON_MAP['MongoDB'];
+  if (lower.includes('nodemailer') || lower.includes('mailer') || lower.includes('smtp')) return ICON_MAP['Nodemailer'];
   if (lower.includes('node')) return ICON_MAP['Node.js'];
   if (lower.includes('express')) return ICON_MAP['Express'];
   if (lower.includes('prisma')) return ICON_MAP['Prisma'];
@@ -405,10 +413,11 @@ export function getIconForTech(name: string, iconSlug?: string) {
   if (lower.includes('framer')) return ICON_MAP['Framer Motion'];
   if (lower.includes('cloudinary')) return ICON_MAP['Cloudinary'];
   if (lower.includes('socket') || lower.includes('realtime')) return ICON_MAP['WebSocket'];
+  if (lower.includes('google')) return ICON_MAP['Google OAuth'];
+  if (lower.includes('github')) return ICON_MAP['GitHub'];
   if (lower.includes('jwt') || lower.includes('auth')) return ICON_MAP['JWT'];
   if (lower.includes('clerk')) return ICON_MAP['Clerk'];
   if (lower.includes('zod')) return ICON_MAP['Zod'];
-  if (lower.includes('google')) return ICON_MAP['Google OAuth 2.0'];
   if (lower.includes('aws') || lower.includes('amazon')) return ICON_MAP['AWS'];
   if (lower.includes('firebase')) return ICON_MAP['Firebase'];
   if (lower.includes('bun')) return ICON_MAP['Bun'];
@@ -487,9 +496,56 @@ export function getIconForTech(name: string, iconSlug?: string) {
   };
 }
 
-export default function TechBadge({ name, iconSlug, size = 'sm', className = '' }: TechBadgeProps) {
+function getHexBrightness(hex?: string | null): number | null {
+  if (!hex || typeof hex !== 'string') return null;
+  const cleaned = hex.trim().replace(/^#/, '');
+  let r: number;
+  let g: number;
+  let b: number;
+
+  if (cleaned.length === 3) {
+    r = parseInt(cleaned[0] + cleaned[0], 16);
+    g = parseInt(cleaned[1] + cleaned[1], 16);
+    b = parseInt(cleaned[2] + cleaned[2], 16);
+  } else if (cleaned.length === 6) {
+    r = parseInt(cleaned.slice(0, 2), 16);
+    g = parseInt(cleaned.slice(2, 4), 16);
+    b = parseInt(cleaned.slice(4, 6), 16);
+  } else {
+    return null;
+  }
+
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+/**
+ * Ensures brand icons remain clearly visible against dark #07090e surfaces.
+ * Prevents near-black official brand hexes (e.g. Socket.io #010101, Express #000000)
+ * stored in PostgreSQL from disappearing into the dark background.
+ */
+export function resolveReadableIconColor(
+  brandColor?: string | null,
+  fallbackColor: string = '#ffffff',
+): string {
+  const MIN_BRIGHTNESS = 0.22;
+  const primaryBrightness = getHexBrightness(brandColor);
+  if (brandColor && (primaryBrightness === null || primaryBrightness >= MIN_BRIGHTNESS)) {
+    return brandColor;
+  }
+
+  const fallbackBrightness = getHexBrightness(fallbackColor);
+  if (fallbackColor && (fallbackBrightness === null || fallbackBrightness >= MIN_BRIGHTNESS)) {
+    return fallbackColor;
+  }
+
+  return '#ffffff';
+}
+
+export default function TechBadge({ name, iconSlug, brandColor, size = 'sm', className = '' }: TechBadgeProps) {
   const match = getIconForTech(name, iconSlug);
   const Icon = match.icon;
+  const resolvedColor = resolveReadableIconColor(brandColor, match.color);
   const isSmall = size === 'sm';
 
   return (
@@ -500,7 +556,7 @@ export default function TechBadge({ name, iconSlug, size = 'sm', className = '' 
     >
       <Icon 
         size={isSmall ? 12 : 14} 
-        style={{ color: match.color }}
+        style={{ color: resolvedColor }}
         className="flex-shrink-0"
       />
       <span>{name}</span>

@@ -71,19 +71,18 @@ export default function Preloader() {
       />
 
       {/* Central Portal Sphere */}
-      <div className="relative flex items-center justify-center">
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{
-            scale: fadingOut ? 1.06 : 1,
-            opacity: fadingOut ? 0 : 1,
-          }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-64 h-64 sm:w-76 sm:h-76 md:w-88 md:h-88 rounded-full bg-[#08090d]/95 border border-white/10 flex flex-col items-center justify-center p-6"
-          style={{
-            boxShadow: `inset 0 0 40px ${currentTheme.primary}14, 0 0 50px ${currentTheme.primary}18, 0 25px 60px rgba(0,0,0,0.95)`,
-          }}
-        >
+      <motion.div
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={{
+          scale: fadingOut ? 1.06 : 1,
+          opacity: fadingOut ? 0 : 1,
+        }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        className="relative w-64 h-64 sm:w-76 sm:h-76 md:w-88 md:h-88 rounded-full bg-[#08090d]/95 border border-white/10 flex flex-col items-center justify-center p-6"
+        style={{
+          boxShadow: `inset 0 0 40px ${currentTheme.primary}14, 0 0 50px ${currentTheme.primary}18, 0 25px 60px rgba(0,0,0,0.95)`,
+        }}
+      >
           {/* Subtle Ambient Spinning Outer Ring */}
           <div
             className="absolute inset-3 sm:inset-4 rounded-full border border-white/[0.06] animate-[spin_12s_linear_infinite]"
@@ -187,8 +186,7 @@ export default function Preloader() {
               />
             </svg>
           </div>
-        </motion.div>
-      </div>
+      </motion.div>
     </motion.div>
   );
 }

@@ -1,4 +1,5 @@
 import { executeSql, escapeSqlString, escapeSqlJson } from "@/lib/postgres";
+import { getProjectPalette } from "@/lib/constants/projectPalette";
 import { ensurePortfolioTables } from "./schema";
 
 export interface DbProjectRow {
@@ -294,8 +295,9 @@ export async function updateProjectsOrderDb(
   await ensurePortfolioTables();
   for (let i = 0; i < orderedIds.length; i++) {
     const id = orderedIds[i];
+    const palette = getProjectPalette(i);
     await executeSql(
-      `UPDATE projects SET sort_order = ${i + 1} WHERE id = ${escapeSqlString(id)};`,
+      `UPDATE projects SET sort_order = ${i + 1}, gradient = ${escapeSqlString(palette.value)}, accent_color = ${escapeSqlString(palette.accent)} WHERE id = ${escapeSqlString(id)};`,
     );
   }
 }
@@ -309,36 +311,39 @@ export async function getFeaturedProjectsDb(): Promise<any[]> {
     .sort(
       (left, right) => left.featured_sort_order - right.featured_sort_order,
     );
-  return rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    tagline: row.tagline,
-    category: row.category,
-    featured: true,
-    year: row.year,
-    overview: row.overview,
-    gradient: row.gradient,
-    accentColor: row.accent_color,
-    previewImage: row.preview_image,
-    hoverImage: row.hover_image,
-    githubUrl: row.github_url,
-    clientUrl: row.client_url,
-    serverUrl: row.server_url,
-    liveUrl: row.live_url,
-    techStack: row.tech_stack || [],
-    keyFeatures: row.key_features || [],
-    role: row.role || "",
-    targetAudience: row.target_audience || "",
-    problem: row.problem || "",
-    solution: row.solution || "",
-    architecture: row.architecture || {},
-    systemBreakdown: row.system_breakdown || [],
-    technicalDecisions: row.technical_decisions || [],
-    metrics: row.metrics || [],
-    directoryTree: row.directory_tree,
-    codeSnippet: row.code_snippet,
-    backendArchitecture: row.backend_architecture,
-    whatILearned: row.what_i_learned,
-  }));
+  return rows.map((row, index) => {
+    const palette = getProjectPalette(index);
+    return {
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      tagline: row.tagline,
+      category: row.category,
+      featured: true,
+      year: row.year,
+      overview: row.overview,
+      gradient: palette.value,
+      accentColor: palette.accent,
+      previewImage: row.preview_image,
+      hoverImage: row.hover_image,
+      githubUrl: row.github_url,
+      clientUrl: row.client_url,
+      serverUrl: row.server_url,
+      liveUrl: row.live_url,
+      techStack: row.tech_stack || [],
+      keyFeatures: row.key_features || [],
+      role: row.role || "",
+      targetAudience: row.target_audience || "",
+      problem: row.problem || "",
+      solution: row.solution || "",
+      architecture: row.architecture || {},
+      systemBreakdown: row.system_breakdown || [],
+      technicalDecisions: row.technical_decisions || [],
+      metrics: row.metrics || [],
+      directoryTree: row.directory_tree,
+      codeSnippet: row.code_snippet,
+      backendArchitecture: row.backend_architecture,
+      whatILearned: row.what_i_learned,
+    };
+  });
 }

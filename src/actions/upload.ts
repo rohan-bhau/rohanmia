@@ -16,6 +16,67 @@ export interface UploadImageResult {
   error?: string;
 }
 
+export interface SignedUploadParamsResult {
+  success: boolean;
+  cloudName?: string;
+  apiKey?: string;
+  timestamp?: number;
+  signature?: string;
+  folder?: string;
+  format?: string;
+  error?: string;
+}
+
+/**
+ * Generates short-lived signed Cloudinary upload parameters for direct browser uploads.
+ * Allows uploading HEIC/HEIF and high-res WhatsApp document photos without hitting
+ * serverless request body limits, while keeping CLOUDINARY_API_SECRET server-only.
+ */
+export async function getGalleryUploadSignature(options?: {
+  convertToJpg?: boolean;
+}): Promise<SignedUploadParamsResult> {
+  try {
+    await assertAdmin();
+
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+    const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+
+    if (!cloudName || !apiKey || !apiSecret) {
+      return {
+        success: false,
+        error: "Cloudinary credentials are not configured on the server.",
+      };
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "portfolio_cms/gallery";
+    const paramsToSign: Record<string, string | number> = {
+      folder,
+      timestamp,
+    };
+
+    if (options?.convertToJpg) {
+      paramsToSign.format = "jpg";
+    }
+
+    const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+
+    return {
+      success: true,
+      cloudName,
+      apiKey,
+      timestamp,
+      signature,
+      folder,
+      format: options?.convertToJpg ? "jpg" : undefined,
+    };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to prepare upload.";
+    return { success: false, error: message };
+  }
+}
+
 export async function uploadImage(formData: FormData): Promise<UploadImageResult> {
   try {
     await assertAdmin();

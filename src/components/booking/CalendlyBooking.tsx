@@ -81,28 +81,58 @@ interface CalendlyDay {
   spots: CalendlySpot[];
 }
 
-function parseSpotTime(isoString: string): { time12: string; time24: string; endTime12: string } {
+function getDatePartsInTimezone(date: Date, timeZone: string): { year: number; month: number; day: number } {
+  try {
+    const formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+    const [y, m, d] = formatted.split('-').map(Number);
+    if (y && m && d) {
+      return { year: y, month: m - 1, day: d };
+    }
+  } catch {
+    // Fallback to local clock if timezone is unsupported
+  }
+  return {
+    year: date.getFullYear(),
+    month: date.getMonth(),
+    day: date.getDate(),
+  };
+}
+
+function getTodayInTimezone(timeZone: string): Date {
+  const { year, month, day } = getDatePartsInTimezone(new Date(), timeZone);
+  return new Date(year, month, day);
+}
+
+function parseSpotTime(isoString: string, timeZone: string): { time12: string; time24: string; endTime12: string } {
   try {
     const d = new Date(isoString);
-    let hours = d.getHours();
-    const minutes = d.getMinutes().toString().padStart(2, '0');
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(d);
 
-    // 24h
+    const hours = Number(parts.find((p) => p.type === 'hour')?.value ?? d.getHours()) % 24;
+    const minutesNum = Number(parts.find((p) => p.type === 'minute')?.value ?? d.getMinutes());
+    const minutes = minutesNum.toString().padStart(2, '0');
+
     const time24 = `${hours.toString().padStart(2, '0')}:${minutes}`;
 
-    // 12h
     const ampm = hours >= 12 ? 'pm' : 'am';
-    let hours12 = hours % 12;
-    if (hours12 === 0) hours12 = 12;
+    const hours12 = hours % 12 === 0 ? 12 : hours % 12;
     const time12 = `${hours12}:${minutes}${ampm}`;
 
-    // End time (+30m)
-    const endD = new Date(d.getTime() + 30 * 60 * 1000);
-    let endHours = endD.getHours();
-    const endMinutes = endD.getMinutes().toString().padStart(2, '0');
+    const endTotalMinutes = (hours * 60 + minutesNum + 30) % (24 * 60);
+    const endHours = Math.floor(endTotalMinutes / 60);
+    const endMinutes = (endTotalMinutes % 60).toString().padStart(2, '0');
     const endAmpm = endHours >= 12 ? 'pm' : 'am';
-    let endHours12 = endHours % 12;
-    if (endHours12 === 0) endHours12 = 12;
+    const endHours12 = endHours % 12 === 0 ? 12 : endHours % 12;
     const endTime12 = `${endHours12}:${endMinutes}${endAmpm}`;
 
     return { time12, time24, endTime12 };
@@ -128,16 +158,38 @@ export default function CalendlyBooking({ onSuccess, className = '', isModal = f
   const [selectedTimezone, setSelectedTimezone] = useState('Asia/Dhaka');
   const [showTimezoneSelect, setShowTimezoneSelect] = useState(false);
 
-  // Calendar Date State (October 2026 active range, dynamic month navigation)
-  const today = useMemo(() => new Date(2026, 9, 4), []); // Oct 4, 2026
-  const [viewDate, setViewDate] = useState<Date>(new Date(2026, 9, 1));
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date(2026, 9, 7)); // Oct 7 default as in screenshot
-  const [selectedSpot, setSelectedSpot] = useState<{ time12: string; time24: string; endTime12: string; iso: string }>({
-    time12: '2:00pm',
-    time24: '14:00',
-    endTime12: '2:30pm',
-    iso: '2026-10-07T14:00:00+06:00'
+  // Calendar Date State synced to real current date in selected timezone
+  const today = useMemo(() => getTodayInTimezone(selectedTimezone), [selectedTimezone]);
+  const [viewDate, setViewDate] = useState<Date>(() => {
+    const current = getTodayInTimezone('Asia/Dhaka');
+    return new Date(current.getFullYear(), current.getMonth(), 1);
   });
+  const [selectedDate, setSelectedDate] = useState<Date>(() => getTodayInTimezone('Asia/Dhaka'));
+  const [selectedSpot, setSelectedSpot] = useState<{ time12: string; time24: string; endTime12: string; iso: string }>(() => {
+    const current = getTodayInTimezone('Asia/Dhaka');
+    const key = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`;
+    return {
+      time12: '11:30am',
+      time24: '11:30',
+      endTime12: '12:00pm',
+      iso: `${key}T11:30:00+06:00`
+    };
+  });
+
+  const handleSelectTimezone = (nextTimezone: string) => {
+    const current = getTodayInTimezone(nextTimezone);
+    setSelectedTimezone(nextTimezone);
+    setShowTimezoneSelect(false);
+    setSelectedDate((prev) => {
+      const prevMidnight = new Date(prev.getFullYear(), prev.getMonth(), prev.getDate());
+      return prevMidnight < current ? current : prev;
+    });
+    setViewDate((prev) => {
+      const prevMonthStart = new Date(prev.getFullYear(), prev.getMonth(), 1);
+      const currentMonthStart = new Date(current.getFullYear(), current.getMonth(), 1);
+      return prevMonthStart < currentMonthStart ? currentMonthStart : prev;
+    });
+  };
 
   // Live Calendly Availability Data
   const [availabilityDays, setAvailabilityDays] = useState<CalendlyDay[]>([]);
@@ -290,7 +342,7 @@ export default function CalendlyBooking({ onSuccess, className = '', isModal = f
       return dayObj.spots
         .filter((s) => s.status === 'available')
         .map((s) => ({
-          ...parseSpotTime(s.start_time),
+          ...parseSpotTime(s.start_time, selectedTimezone),
           iso: s.start_time
         }));
     }
@@ -323,21 +375,36 @@ export default function CalendlyBooking({ onSuccess, className = '', isModal = f
         iso: `${selectedDateKey}T${t24}:00+06:00`
       };
     });
-  }, [availabilityDays, selectedDateKey]);
+  }, [availabilityDays, selectedDateKey, selectedTimezone]);
 
-  // Is day available in Calendly?
+  const hasLiveAvailableDays = useMemo(
+    () =>
+      availabilityDays.some(
+        (d) =>
+          d.status === 'available' && Array.isArray(d.spots) && d.spots.length > 0
+      ),
+    [availabilityDays]
+  );
+
   const isDayAvailable = (day: number) => {
-    const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
-    const dayObj = availabilityDays.find((d) => d.date === dateStr);
-    if (dayObj) {
-      return dayObj.status === 'available' && Array.isArray(dayObj.spots) && dayObj.spots.length > 0;
-    }
     const dayDate = new Date(year, month, day);
     const checkToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    return dayDate >= checkToday;
+    if (dayDate < checkToday) return false;
+
+    const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+    const dayObj = availabilityDays.find((d) => d.date === dateStr);
+    if (dayObj && hasLiveAvailableDays) {
+      return dayObj.status === 'available' && Array.isArray(dayObj.spots) && dayObj.spots.length > 0;
+    }
+    return true;
   };
 
+  const isCurrentOrPastMonth =
+    year < today.getFullYear() ||
+    (year === today.getFullYear() && month <= today.getMonth());
+
   const prevMonth = () => {
+    if (isCurrentOrPastMonth) return;
     setViewDate(new Date(year, month - 1, 1));
   };
 
@@ -535,10 +602,7 @@ export default function CalendlyBooking({ onSuccess, className = '', isModal = f
                           <button
                             key={tz.value}
                             type="button"
-                            onClick={() => {
-                              setSelectedTimezone(tz.value);
-                              setShowTimezoneSelect(false);
-                            }}
+                            onClick={() => handleSelectTimezone(tz.value)}
                             className={`w-full text-left px-3 py-2 rounded-lg transition-colors cursor-pointer flex items-center justify-between ${
                               selectedTimezone === tz.value
                                 ? 'bg-white/15 text-white font-medium'
@@ -569,8 +633,9 @@ export default function CalendlyBooking({ onSuccess, className = '', isModal = f
                   <button
                     type="button"
                     onClick={prevMonth}
+                    disabled={isCurrentOrPastMonth}
                     aria-label="Previous month"
-                    className="w-7 h-7 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                    className="w-7 h-7 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                   >
                     <ChevronLeft size={14} />
                   </button>

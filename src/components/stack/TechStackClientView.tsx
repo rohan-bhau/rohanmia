@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useThemeAccent } from '@/components/theme/ThemeProvider';
 import { DbTechCategoryRow } from '@/lib/db/stack';
-import { getIconForTech } from '@/components/ui/TechBadge';
+import { getIconForTech, resolveReadableIconColor } from '@/components/ui/TechBadge';
 
 // 1. Frontend Architecture Custom SVG
 const FrontendIcon = ({ size = 20, className = "" }: { size?: number; className?: string }) => (
@@ -201,7 +201,7 @@ export default function TechStackClientView({ categories = [] }: TechStackClient
                     {items.map((item, itemIdx) => {
                       const iconData = getIconForTech(item.name, item.icon_slug);
                       const BrandIcon = iconData.icon;
-                      const iconColor = item.brand_color || iconData.color;
+                      const iconColor = resolveReadableIconColor(item.brand_color, iconData.color);
 
                       return (
                         <a

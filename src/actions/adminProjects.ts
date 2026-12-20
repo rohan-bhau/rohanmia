@@ -236,6 +236,10 @@ export async function reorderAdminProjects(
   try {
     await assertAdmin();
     await updateProjectsOrderDb(orderedIds);
+    const projects = await getProjectsDb();
+    for (const project of projects) {
+      if (project.slug) revalidatePath(`/projects/${project.slug}`);
+    }
     updateTag(PUBLIC_DATA_TAGS.projects);
     revalidatePath("/projects");
     revalidatePath("/");
@@ -268,13 +272,17 @@ export async function saveAdminProject(
         .replace(/(^-|-$)/g, "");
     const id = projectData.id || `proj_${Date.now()}`;
 
-    let existingProject: DbProjectRow | undefined;
-    if (projectData.id || projectData.slug) {
-      const allProjects = await getProjectsDb();
-      existingProject = allProjects.find(
-        (p) => p.id === projectData.id || (projectData.slug && p.slug === projectData.slug)
-      );
-    }
+    const allProjects = await getProjectsDb();
+    const existingIndex = allProjects.findIndex(
+      (p) =>
+        p.id === projectData.id ||
+        (projectData.slug && p.slug === projectData.slug),
+    );
+    const existingProject =
+      existingIndex >= 0 ? allProjects[existingIndex] : undefined;
+    const positionIndex =
+      existingIndex >= 0 ? existingIndex : allProjects.length;
+    const positionPalette = getProjectPalette(positionIndex);
 
     const saved = await upsertProjectDb({
       ...(existingProject || {}),
@@ -286,6 +294,8 @@ export async function saveAdminProject(
         projectData.category || existingProject?.category || "Full Stack",
       tagline: projectData.tagline ?? existingProject?.tagline ?? "",
       overview: projectData.overview ?? existingProject?.overview ?? "",
+      gradient: positionPalette.value,
+      accent_color: positionPalette.accent,
       preview_image:
         projectData.preview_image || existingProject?.preview_image || "",
       live_url: projectData.live_url ?? existingProject?.live_url ?? "",
@@ -296,9 +306,10 @@ export async function saveAdminProject(
           ? Boolean(projectData.featured)
           : Boolean(existingProject?.featured),
       sort_order:
-        projectData.sort_order !== undefined
+        existingProject?.sort_order ??
+        (projectData.sort_order !== undefined
           ? Number(projectData.sort_order)
-          : (existingProject?.sort_order ?? 0),
+          : positionIndex + 1),
     });
 
     // Delete old Cloudinary image if preview_image was replaced or removed
@@ -376,9 +387,11 @@ export async function removeAdminProject(
       await deleteCloudinaryAsset(deleted.hover_image);
     }
 
+    const remainingProjects = await getProjectsDb();
+    await updateProjectsOrderDb(remainingProjects.map((entry) => entry.id));
+
     if (deleted.featured) {
-      const projects = await getProjectsDb();
-      const remainingFeatured = projects
+      const remainingFeatured = remainingProjects
         .filter((entry) => entry.featured && entry.id !== deleted.id && entry.slug !== deleted.slug)
         .sort(
           (left, right) => left.featured_sort_order - right.featured_sort_order,

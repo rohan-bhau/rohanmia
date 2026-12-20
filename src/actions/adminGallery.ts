@@ -12,6 +12,7 @@ import {
 import { revalidatePath, updateTag } from "next/cache";
 import { getCachedGalleryPhotos, PUBLIC_DATA_TAGS } from "@/lib/publicData";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary";
+import type { GalleryThumbnailCrop } from "@/lib/cloudinaryLoader";
 
 /**
  * Public Server Action to fetch gallery images from PostgreSQL
@@ -47,6 +48,7 @@ export async function saveAdminGalleryPhoto(data: {
   caption?: string;
   date?: string;
   position?: string;
+  thumbnail_crop?: GalleryThumbnailCrop | null;
   sort_order?: number;
 }): Promise<{ success: boolean; photo?: DbGalleryPhotoRow; error?: string }> {
   try {

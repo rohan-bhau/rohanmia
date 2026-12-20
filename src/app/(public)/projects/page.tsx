@@ -2,6 +2,7 @@ import React from "react";
 import { getCachedProjects } from "@/lib/publicData";
 import ProjectsClientView from "@/components/projects/ProjectsClientView";
 import { CaseStudy } from "@/data/projects";
+import { getProjectPalette } from "@/lib/constants/projectPalette";
 
 import { buildDynamicMetadata, getBaseSiteUrl } from "@/lib/seo/metadata";
 import { getCachedSeoSettings } from "@/lib/publicData";
@@ -20,7 +21,9 @@ export async function generateMetadata() {
 export default async function ProjectsPage() {
   const dbProjects = await getCachedProjects();
 
-  const projects: CaseStudy[] = dbProjects.map((p) => ({
+  const projects: CaseStudy[] = dbProjects.map((p, index) => {
+    const palette = getProjectPalette(index);
+    return {
     id: p.id,
     slug: p.slug,
     title: p.title,
@@ -33,8 +36,8 @@ export default async function ProjectsPage() {
     overview: p.overview || "",
     problem: p.problem || "",
     solution: p.solution || "",
-    gradient: p.gradient || "",
-    accentColor: p.accent_color || "",
+    gradient: palette.value,
+    accentColor: palette.accent,
     previewImage: p.preview_image,
     hoverImage: p.hover_image,
     githubUrl: p.github_url,
@@ -57,7 +60,8 @@ export default async function ProjectsPage() {
     codeSnippet: p.code_snippet,
     backendArchitecture: p.backend_architecture,
     whatILearned: p.what_i_learned,
-  }));
+    };
+  });
 
   const seoSettings = await getCachedSeoSettings().catch(() => null);
   const baseUrl = getBaseSiteUrl(seoSettings?.canonical_base_url);

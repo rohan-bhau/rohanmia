@@ -10,6 +10,9 @@ interface AdminModalProps {
   onClose: () => void;
   title: string;
   subtitle?: string;
+  headerActions?: React.ReactNode;
+  stickyHeader?: React.ReactNode;
+  stickyFooter?: React.ReactNode;
   maxWidth?: string;
   children: React.ReactNode;
 }
@@ -19,6 +22,9 @@ export default function AdminModal({
   onClose,
   title,
   subtitle,
+  headerActions,
+  stickyHeader,
+  stickyFooter,
   maxWidth = 'max-w-2xl',
   children,
 }: AdminModalProps) {
@@ -53,34 +59,51 @@ export default function AdminModal({
           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           onClick={(e) => e.stopPropagation()}
           onWheel={(e) => e.stopPropagation()}
-          className={`w-full ${maxWidth} bg-[#0c0e14] border border-white/[0.12] rounded-3xl p-4 sm:p-8 shadow-2xl flex flex-col max-h-full md:max-h-[85vh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden relative z-10`}
+          className={`w-full ${maxWidth} bg-[#0c0e14] border border-white/[0.12] rounded-3xl shadow-2xl flex flex-col max-h-full md:max-h-[85vh] overflow-hidden overscroll-contain relative z-10`}
         >
-          {/* Header */}
-          <div className="flex items-start justify-between border-b border-white/[0.08] pb-3 mb-4 sm:pb-4 sm:mb-6 shrink-0">
-            <div>
-              <h3 className="font-serif text-xl sm:text-2xl text-white font-normal tracking-tight">
-                {title}
-              </h3>
-              {subtitle && (
-                <p className="text-[11px] sm:text-xs text-neutral-400 font-mono mt-0.5 sm:mt-1">
-                  {subtitle}
-                </p>
-              )}
+          {/* Fixed Header */}
+          <div className="shrink-0 px-4 pt-4 pb-3 sm:px-7 sm:pt-5 sm:pb-3.5 border-b border-white/[0.08] bg-[#0c0e14]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-serif text-lg sm:text-2xl text-white font-normal tracking-tight truncate">
+                  {title}
+                </h3>
+                {subtitle && (
+                  <p className="text-[11px] sm:text-xs text-neutral-400 font-mono mt-0.5">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {headerActions}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  title="Close modal (Esc)"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
-              title="Close modal (Esc)"
-            >
-              <X size={18} />
-            </button>
+            {stickyHeader && (
+              <div className="mt-3 pt-3 border-t border-white/[0.06]">
+                {stickyHeader}
+              </div>
+            )}
           </div>
 
-          {/* Body Content */}
-          <div className="flex-1">
+          {/* Scrollable Body Content */}
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             {children}
           </div>
+
+          {/* Fixed Footer */}
+          {stickyFooter && (
+            <div className="shrink-0 px-4 py-3 sm:px-7 sm:py-3.5 border-t border-white/[0.08] bg-[#0c0e14]">
+              {stickyFooter}
+            </div>
+          )}
         </motion.div>
       </div>
     </AnimatePresence>

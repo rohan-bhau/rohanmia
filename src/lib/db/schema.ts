@@ -113,6 +113,10 @@ export function ensurePortfolioTables(): Promise<void> {
           EXISTS (
             SELECT 1 FROM information_schema.columns
             WHERE table_name = 'seo_settings' AND column_name = 'google_tag_id'
+          ) AND
+          EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'gallery_photos' AND column_name = 'thumbnail_crop'
           )
         ) AS ready;
       `);
@@ -236,6 +240,7 @@ export function ensurePortfolioTables(): Promise<void> {
           caption TEXT,
           date VARCHAR(64),
           position VARCHAR(32) DEFAULT 'center',
+          thumbnail_crop JSONB,
           sort_order INT DEFAULT 0,
           created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -457,6 +462,7 @@ export function ensurePortfolioTables(): Promise<void> {
       await executeSql(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS no_index BOOLEAN DEFAULT false;`);
       await executeSql(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS keywords JSONB DEFAULT '[]'::jsonb;`);
       await executeSql(`ALTER TABLE seo_settings ADD COLUMN IF NOT EXISTS google_tag_id VARCHAR(64) DEFAULT 'G-4PP1H13CXG';`);
+      await executeSql(`ALTER TABLE gallery_photos ADD COLUMN IF NOT EXISTS thumbnail_crop JSONB;`);
 
       // Seed initial seo_settings row if not exists, populating profile_image from hero_content if available
       await executeSql(`
